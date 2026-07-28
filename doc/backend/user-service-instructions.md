@@ -1,5 +1,36 @@
 # User Service Detailed Instructions
 
+## Repository, Solution, and Project Names
+
+Create this service in its own GitHub repository. Use these names exactly so build automation, package references, and observability resource names remain predictable:
+
+| Item | Required name |
+| --- | --- |
+| GitHub repository | `memetokenhub-user-service` |
+| Solution | `MemeTokenHub.UserService.sln` |
+| API project | `src/MemeTokenHub.UserService.Api/MemeTokenHub.UserService.Api.csproj` |
+| Unit tests | `tests/MemeTokenHub.UserService.UnitTests/MemeTokenHub.UserService.UnitTests.csproj` |
+| Integration tests | `tests/MemeTokenHub.UserService.IntegrationTests/MemeTokenHub.UserService.IntegrationTests.csproj` |
+| Contract tests | `tests/MemeTokenHub.UserService.ContractTests/MemeTokenHub.UserService.ContractTests.csproj` |
+| MongoDB database | `MemeTokenHubUsers` |
+
+Bootstrap the repository from its root:
+
+```bash
+dotnet new sln -n MemeTokenHub.UserService
+dotnet new webapi -n MemeTokenHub.UserService.Api -o src/MemeTokenHub.UserService.Api
+dotnet new nunit -n MemeTokenHub.UserService.UnitTests -o tests/MemeTokenHub.UserService.UnitTests
+dotnet new nunit -n MemeTokenHub.UserService.IntegrationTests -o tests/MemeTokenHub.UserService.IntegrationTests
+dotnet new nunit -n MemeTokenHub.UserService.ContractTests -o tests/MemeTokenHub.UserService.ContractTests
+dotnet sln MemeTokenHub.UserService.sln add src/MemeTokenHub.UserService.Api/MemeTokenHub.UserService.Api.csproj tests/MemeTokenHub.UserService.UnitTests/MemeTokenHub.UserService.UnitTests.csproj tests/MemeTokenHub.UserService.IntegrationTests/MemeTokenHub.UserService.IntegrationTests.csproj tests/MemeTokenHub.UserService.ContractTests/MemeTokenHub.UserService.ContractTests.csproj
+dotnet add tests/MemeTokenHub.UserService.UnitTests/MemeTokenHub.UserService.UnitTests.csproj reference src/MemeTokenHub.UserService.Api/MemeTokenHub.UserService.Api.csproj
+dotnet add tests/MemeTokenHub.UserService.IntegrationTests/MemeTokenHub.UserService.IntegrationTests.csproj reference src/MemeTokenHub.UserService.Api/MemeTokenHub.UserService.Api.csproj
+dotnet add tests/MemeTokenHub.UserService.ContractTests/MemeTokenHub.UserService.ContractTests.csproj reference src/MemeTokenHub.UserService.Api/MemeTokenHub.UserService.Api.csproj
+dotnet add src/MemeTokenHub.UserService.Api/MemeTokenHub.UserService.Api.csproj package MemeTokenHub.Shared --version <pinned-version>
+```
+
+Do not add another service repository as a project reference or Git submodule. Consume `MemeTokenHub.Shared` from the private NuGet feed with a centrally pinned version, and communicate with other services only through versioned HTTP/event contracts. The API project may later be split into Domain, Application, and Infrastructure projects inside this same solution without changing the repository or solution name.
+
 ## Overview
 
 The User Service is a core microservice in the Meme Token Hub backend architecture. It manages user profiles, authentication, roles, and related data. Based on the project overview and component diagram, this service supports the authenticated user experience, role-based access, and integration with social features.
@@ -153,13 +184,13 @@ When a user logs in via Privy on the frontend, a token exchange is needed:
 ## Implementation Guidance
 
 ### ASP.NET Core Setup
-1. Create Web API project: `dotnet new webapi -n UserService`.
+1. Create the named solution, API, and test projects with the repository bootstrap commands above.
 2. Add packages: `Microsoft.AspNetCore.Authentication.JwtBearer`, `MongoDB.Driver`, `Azure.Messaging.ServiceBus`.
 3. Configure MongoDB in `appsettings.json`: Connection string.
 4. Add shared JWT authentication, shared services, and messaging:
    - `services.AddSharedServices(configuration);`
    - `services.AddJwtAuthentication(configuration);`
-   - `services.AddMongoDb(connectionString, "MemeTokenHubDB");`
+   - `services.AddMongoDb(connectionString, "MemeTokenHubUsers");`
    - `services.AddServiceBusMessaging(configuration);`
    - `app.UseAuthentication();`
    - `app.UseAuthorization();`
@@ -228,9 +259,7 @@ When a user logs in via Privy on the frontend, a token exchange is needed:
    [HttpPost("auth/exchange")]
    public async Task<IActionResult> ExchangeToken([FromBody] ExchangeTokenRequest request)
    {
-     try
-     {
-       // Verify Privy token
+       // Verification failures are mapped to RFC 7807 by exception middleware.
        var privyUser = await _privyService.VerifyTokenAsync(request.PrivyToken);
        
        // Check/create user in MongoDB
@@ -239,15 +268,10 @@ When a user logs in via Privy on the frontend, a token exchange is needed:
        // Issue JWT token
        var jwtToken = _tokenService.GenerateToken(user.UserId, user.Role);
        
-       return Ok(new { 
+       return Ok(new {
          jwtToken = jwtToken, 
          user = new UserDto { UserId = user.UserId, Username = user.Username } 
        });
-     }
-     catch (Exception ex)
-     {
-       return Unauthorized(new { message = ex.Message });
-     }
    }
    ```
 
@@ -294,3 +318,54 @@ await _userEventPublisher.PublishUserUpdatedEventAsync(userUpdatedEvent);
 This detailed spec allows an AI agent to generate the ASP.NET Core API code, MongoDB models, Privy integration, JWT exchange logic, and event publishing
 
 This detailed spec allows an AI agent to generate the ASP.NET Core API code, MongoDB models, Privy integration, and JWT exchange logic for the User Service.
+## Mission-Aligned Identity and Influencer Profiles
+
+Profiles must make project ownership and influence understandable without implying endorsement by MemeTokenHub. Extend roles to `Fan`, `KOL`, and `Developer` while retaining `Moderator`; migrate legacy `Collector` to `Fan` and legacy `Creator` to either `KOL` or `Developer` based on verified account type. Authorization policies should use capabilities during migration so older JWTs continue to work.
+
+Add `displayName`, `accountType`, and these profile fields: `bannerUrl`, structured `socialChannels`, `socialVerificationStatus`, `followerCount`, `projectsCount`, and optional creator monetization settings. Never expose email, wallet proofs, payout details, or notification settings in public DTOs.
+
+### Additional Endpoints
+
+1. **POST /api/users/{userId}/social-channels**
+   - Connect a social account using provider authorization proof.
+   - Body: `{ "platform": "string", "authorizationCode": "string", "redirectUri": "string" }`.
+   - Auth: Required (same user).
+
+2. **DELETE /api/users/{userId}/social-channels/{platform}**
+   - Disconnect a social account and remove its verified state.
+   - Auth: Required (same user or Moderator).
+
+3. **POST /api/users/{userId}/social-channels/{platform}/verify**
+   - Complete a provider-backed verification challenge.
+   - Body: provider challenge response.
+   - Auth: Required (same user).
+
+4. **GET /api/users/{userId}/social-channels**
+   - Return public connected-channel handles and verification timestamps only.
+   - Auth: Optional.
+
+5. **GET /api/users/me**
+   - Return the authenticated private profile and capabilities for frontend bootstrapping.
+   - Auth: Required.
+
+User search must accept `accountType`, `verified`, and `network` filters so fans can find KOLs and developers. The role update endpoint must not let a Moderator self-grant privileges or assign Moderator; reserve elevated-role administration for an Admin policy. Publish `UserUpdatedEvent` when public profile or verification state changes.
+
+## Service Build Blueprint
+
+Implement this service as the sole identity bounded context and follow `microservice-integration-instructions.md` for envelopes, errors, service authentication, outbox, resilience, and observability.
+
+### Components and Dependencies
+
+- `UserController` maps public/private DTOs; `AuthController` owns Privy exchange; domain services enforce capabilities and ownership.
+- `UserRepository` accesses only the Users database. `UserOutboxRepository` shares the same MongoDB transaction/session as profile and verification writes.
+- `PrivyClient` verifies provider tokens/codes with timeout and circuit breaker. Social/channel provider adapters never leak provider tokens into DTOs or events.
+- Publish `UserUpdated` after public profile/capability changes and `SocialChannelVerified` after successful provider verification. Social and Notification consume them; User does not synchronously update those services.
+- Expose service-only lookup/batch-validation endpoints through internal authentication, or provide equivalent public-safe lookups, so Social, Claim, and Payment can validate referenced users without database access.
+
+### Implementation Order and Definition of Done
+
+1. Define separate persistence, public profile, private profile, exchange, and capability DTOs plus validators.
+2. Implement Privy exchange/JWT issuance, `/me`, public lookup/search, update, wallet/social verification, and role/capability policies.
+3. Add unique indexes for user ID, normalized username, wallet, and provider identity; protect concurrent verification.
+4. Add transactional outbox publishers and idempotent provider callbacks.
+5. Test token exchange, ownership, public-field redaction, moderator limits, provider failure, duplicate identities, and event contracts. The service is complete only when no consumer needs direct Users database access.

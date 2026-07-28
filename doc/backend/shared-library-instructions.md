@@ -1,7 +1,28 @@
-next prompt: update services documents to use th shared messaging
-make sure to select backend folder
-
 # Shared Library Detailed Instructions
+
+## Repository, Solution, Project, and Package Names
+
+The shared library has its own GitHub repository and release lifecycle. Use these names exactly:
+
+| Item | Required name |
+| --- | --- |
+| GitHub repository | `memetokenhub-shared` |
+| Solution | `MemeTokenHub.Shared.sln` |
+| Library project | `src/MemeTokenHub.Shared/MemeTokenHub.Shared.csproj` |
+| Unit tests | `tests/MemeTokenHub.Shared.UnitTests/MemeTokenHub.Shared.UnitTests.csproj` |
+| Package ID | `MemeTokenHub.Shared` |
+
+Bootstrap the repository from its root:
+
+```bash
+dotnet new sln -n MemeTokenHub.Shared
+dotnet new classlib -n MemeTokenHub.Shared -o src/MemeTokenHub.Shared
+dotnet new nunit -n MemeTokenHub.Shared.UnitTests -o tests/MemeTokenHub.Shared.UnitTests
+dotnet sln MemeTokenHub.Shared.sln add src/MemeTokenHub.Shared/MemeTokenHub.Shared.csproj tests/MemeTokenHub.Shared.UnitTests/MemeTokenHub.Shared.UnitTests.csproj
+dotnet add tests/MemeTokenHub.Shared.UnitTests/MemeTokenHub.Shared.UnitTests.csproj reference src/MemeTokenHub.Shared/MemeTokenHub.Shared.csproj
+```
+
+CI must test, pack, and publish `MemeTokenHub.Shared` to a private NuGet feed using semantic versions. Service repositories consume a pinned package version; they must not use project references, Git submodules, copied source files, or a shared checkout. Keep backward-compatible event contracts during rolling upgrades and never place service-specific domain logic in this package.
 
 ## Overview
 
@@ -20,22 +41,17 @@ The Shared Library provides:
 
 ## Project Setup
 
-1. Create class library project:
+1. From the shared-library repository root, add required packages to the named library project:
    ```
-   dotnet new classlib -n MemeTokenHub.Shared
-   ```
-
-2. Add NuGet packages:
-   ```
-   dotnet add package MongoDB.Driver
-   dotnet add package System.IdentityModel.Tokens.Jwt
-   dotnet add package Microsoft.Extensions.Logging
-   dotnet add package Microsoft.Extensions.Configuration
+   dotnet add src/MemeTokenHub.Shared/MemeTokenHub.Shared.csproj package MongoDB.Driver
+   dotnet add src/MemeTokenHub.Shared/MemeTokenHub.Shared.csproj package System.IdentityModel.Tokens.Jwt
+   dotnet add src/MemeTokenHub.Shared/MemeTokenHub.Shared.csproj package Microsoft.Extensions.Logging
+   dotnet add src/MemeTokenHub.Shared/MemeTokenHub.Shared.csproj package Microsoft.Extensions.Configuration
    ```
 
-3. Reference in all services:
+2. Pack and publish a semantic version from CI. In each independent service repository, install that exact version from the private feed:
    ```
-   dotnet add reference ../MemeTokenHub.Shared/MemeTokenHub.Shared.csproj
+   dotnet add <service-api.csproj> package MemeTokenHub.Shared --version <pinned-version>
    ```
 
 ## Core Components
@@ -650,7 +666,9 @@ Each service references the shared library and uses its components:
 // Startup in a protected service (Startup.cs or Program.cs)
 services.AddSharedServices(configuration);
 services.AddJwtAuthentication(configuration);
-services.AddMongoDb(connectionString, "MemeTokenHubDB");
+// Supply the owning service's database name, for example MemeTokenHubTokens.
+// Never reuse one logical database across bounded contexts.
+services.AddMongoDb(connectionString, serviceOwnedDatabaseName);
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -680,3 +698,28 @@ public class UserController : ControllerBase
 - **Scalability**: Easy to add new shared components.
 
 This spec enables an AI agent to generate the complete shared library.
+## Mission-Aligned Shared Contracts
+
+All services must use consistent vocabulary for the community product. Add shared enums for `AccountType` (`Fan`, `KOL`, `Developer`, `Moderator`), `FollowTargetType` (`User`, `Token`, `Network`), `VoteValue` (`Hot`, `NotHot`), `ContentAccess` (`Public`, `Subscribers`), and `PaymentPurpose`. During migration, accept legacy role strings at the authentication boundary but emit only the new values in new DTOs/JWTs.
+
+Add versioned event contracts for `TokenPublishedEvent`, `FollowChangedEvent`, `KolSupportChangedEvent`, `TokenVoteChangedEvent`, `PostPublishedEvent`, `SocialChannelVerifiedEvent`, and `PaymentConfirmedEvent`. Every event must include `EventId`, `EventType`, `SchemaVersion`, `OccurredAt`, `CorrelationId`, and the minimum resource identifiers needed by consumers. Do not put post bodies, wallet proofs, email addresses, payout data, or private claim evidence on the service bus.
+
+Consumers must be idempotent by `EventId`; producers must use an outbox or equivalent durable publish pattern. Aggregate counts in Token and User services are projections of authoritative Social data and may be eventually consistent. Shared public DTOs must distinguish public profile/project data from private account, proof, moderation, and payment data.
+
+## Shared Library Build Blueprint
+
+The shared library is a small infrastructure/contract package, not a shared business-logic or database package. It implements the common requirements in `microservice-integration-instructions.md` without coupling domain deployments.
+
+### Package Boundaries
+
+Publish independently versioned packages for: API problem details/pagination, JWT and capability policies, event envelopes/contracts, outbox/consumer primitives, correlation/telemetry, MongoDB infrastructure, and test contract fixtures. Services import only required packages. Domain persistence models, repositories, provider clients, and business rules stay in their owning service.
+
+Event changes are additive within a schema version. Breaking changes create a new schema version and consumers support the prior version during rolling deployment. Never remove an enum value until all stored data, JWTs, producers, and consumers are migrated. The library must not force all services to deploy simultaneously.
+
+### Definition of Done
+
+- Unit tests cover JWT validation, capability policies, problem details, envelope serialization, deduplication, outbox claiming, correlation propagation, and sensitive-field redaction.
+- Contract fixtures exist for every event and are verified in producer and consumer builds.
+- Packages use semantic versioning, generate API documentation, and publish a compatibility matrix.
+- Sample service registration includes authentication before authorization, health endpoints, telemetry, MongoDB, outbox worker, Service Bus consumer, and graceful shutdown.
+- The shared library is complete when two services can upgrade one minor version apart and exchange all supported event schemas without a coordinated release.
