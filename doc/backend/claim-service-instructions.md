@@ -1,5 +1,36 @@
 # Claim Service Detailed Instructions
 
+## Repository, Solution, and Project Names
+
+Create this service in its own GitHub repository. Use these names exactly so build automation, package references, and observability resource names remain predictable:
+
+| Item | Required name |
+| --- | --- |
+| GitHub repository | `memetokenhub-claim-service` |
+| Solution | `MemeTokenHub.ClaimService.sln` |
+| API project | `src/MemeTokenHub.ClaimService.Api/MemeTokenHub.ClaimService.Api.csproj` |
+| Unit tests | `tests/MemeTokenHub.ClaimService.UnitTests/MemeTokenHub.ClaimService.UnitTests.csproj` |
+| Integration tests | `tests/MemeTokenHub.ClaimService.IntegrationTests/MemeTokenHub.ClaimService.IntegrationTests.csproj` |
+| Contract tests | `tests/MemeTokenHub.ClaimService.ContractTests/MemeTokenHub.ClaimService.ContractTests.csproj` |
+| MongoDB database | `MemeTokenHubClaims` |
+
+Bootstrap the repository from its root:
+
+```bash
+dotnet new sln -n MemeTokenHub.ClaimService
+dotnet new webapi -n MemeTokenHub.ClaimService.Api -o src/MemeTokenHub.ClaimService.Api
+dotnet new nunit -n MemeTokenHub.ClaimService.UnitTests -o tests/MemeTokenHub.ClaimService.UnitTests
+dotnet new nunit -n MemeTokenHub.ClaimService.IntegrationTests -o tests/MemeTokenHub.ClaimService.IntegrationTests
+dotnet new nunit -n MemeTokenHub.ClaimService.ContractTests -o tests/MemeTokenHub.ClaimService.ContractTests
+dotnet sln MemeTokenHub.ClaimService.sln add src/MemeTokenHub.ClaimService.Api/MemeTokenHub.ClaimService.Api.csproj tests/MemeTokenHub.ClaimService.UnitTests/MemeTokenHub.ClaimService.UnitTests.csproj tests/MemeTokenHub.ClaimService.IntegrationTests/MemeTokenHub.ClaimService.IntegrationTests.csproj tests/MemeTokenHub.ClaimService.ContractTests/MemeTokenHub.ClaimService.ContractTests.csproj
+dotnet add tests/MemeTokenHub.ClaimService.UnitTests/MemeTokenHub.ClaimService.UnitTests.csproj reference src/MemeTokenHub.ClaimService.Api/MemeTokenHub.ClaimService.Api.csproj
+dotnet add tests/MemeTokenHub.ClaimService.IntegrationTests/MemeTokenHub.ClaimService.IntegrationTests.csproj reference src/MemeTokenHub.ClaimService.Api/MemeTokenHub.ClaimService.Api.csproj
+dotnet add tests/MemeTokenHub.ClaimService.ContractTests/MemeTokenHub.ClaimService.ContractTests.csproj reference src/MemeTokenHub.ClaimService.Api/MemeTokenHub.ClaimService.Api.csproj
+dotnet add src/MemeTokenHub.ClaimService.Api/MemeTokenHub.ClaimService.Api.csproj package MemeTokenHub.Shared --version <pinned-version>
+```
+
+Do not add another service repository as a project reference or Git submodule. Consume `MemeTokenHub.Shared` from the private NuGet feed with a centrally pinned version, and communicate with other services only through versioned HTTP/event contracts. The API project may later be split into Domain, Application, and Infrastructure projects inside this same solution without changing the repository or solution name.
+
 ## Overview
 
 The Claim Service manages claim submissions, reviews, and approvals in the Meme Token Hub. Based on the project overview and component diagram, it supports social validation workflows, enabling users to prove activity and participate in token campaigns.

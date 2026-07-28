@@ -1,5 +1,36 @@
 # Social Service Detailed Instructions
 
+## Repository, Solution, and Project Names
+
+Create this service in its own GitHub repository. Use these names exactly so build automation, package references, and observability resource names remain predictable:
+
+| Item | Required name |
+| --- | --- |
+| GitHub repository | `memetokenhub-social-service` |
+| Solution | `MemeTokenHub.SocialService.sln` |
+| API project | `src/MemeTokenHub.SocialService.Api/MemeTokenHub.SocialService.Api.csproj` |
+| Unit tests | `tests/MemeTokenHub.SocialService.UnitTests/MemeTokenHub.SocialService.UnitTests.csproj` |
+| Integration tests | `tests/MemeTokenHub.SocialService.IntegrationTests/MemeTokenHub.SocialService.IntegrationTests.csproj` |
+| Contract tests | `tests/MemeTokenHub.SocialService.ContractTests/MemeTokenHub.SocialService.ContractTests.csproj` |
+| MongoDB database | `MemeTokenHubSocial` |
+
+Bootstrap the repository from its root:
+
+```bash
+dotnet new sln -n MemeTokenHub.SocialService
+dotnet new webapi -n MemeTokenHub.SocialService.Api -o src/MemeTokenHub.SocialService.Api
+dotnet new nunit -n MemeTokenHub.SocialService.UnitTests -o tests/MemeTokenHub.SocialService.UnitTests
+dotnet new nunit -n MemeTokenHub.SocialService.IntegrationTests -o tests/MemeTokenHub.SocialService.IntegrationTests
+dotnet new nunit -n MemeTokenHub.SocialService.ContractTests -o tests/MemeTokenHub.SocialService.ContractTests
+dotnet sln MemeTokenHub.SocialService.sln add src/MemeTokenHub.SocialService.Api/MemeTokenHub.SocialService.Api.csproj tests/MemeTokenHub.SocialService.UnitTests/MemeTokenHub.SocialService.UnitTests.csproj tests/MemeTokenHub.SocialService.IntegrationTests/MemeTokenHub.SocialService.IntegrationTests.csproj tests/MemeTokenHub.SocialService.ContractTests/MemeTokenHub.SocialService.ContractTests.csproj
+dotnet add tests/MemeTokenHub.SocialService.UnitTests/MemeTokenHub.SocialService.UnitTests.csproj reference src/MemeTokenHub.SocialService.Api/MemeTokenHub.SocialService.Api.csproj
+dotnet add tests/MemeTokenHub.SocialService.IntegrationTests/MemeTokenHub.SocialService.IntegrationTests.csproj reference src/MemeTokenHub.SocialService.Api/MemeTokenHub.SocialService.Api.csproj
+dotnet add tests/MemeTokenHub.SocialService.ContractTests/MemeTokenHub.SocialService.ContractTests.csproj reference src/MemeTokenHub.SocialService.Api/MemeTokenHub.SocialService.Api.csproj
+dotnet add src/MemeTokenHub.SocialService.Api/MemeTokenHub.SocialService.Api.csproj package MemeTokenHub.Shared --version <pinned-version>
+```
+
+Do not add another service repository as a project reference or Git submodule. Consume `MemeTokenHub.Shared` from the private NuGet feed with a centrally pinned version, and communicate with other services only through versioned HTTP/event contracts. The API project may later be split into Domain, Application, and Infrastructure projects inside this same solution without changing the repository or solution name.
+
 ## Overview
 
 The Social Service manages community interactions and social features for Meme Token Hub. Based on the project overview and component diagram, it enables creators and collectors to connect, follow each other, and engage with the platform through activity streams, leaderboards, and reputation systems.
@@ -170,7 +201,7 @@ Base URL: `/api/social`
 ## Implementation Guidance
 
 ### ASP.NET Core Setup
-1. Create Web API project: `dotnet new webapi -n SocialService`.
+1. Create the named solution, API, and test projects with the repository bootstrap commands above.
 2. Add packages: `MongoDB.Driver`, `Azure.Messaging.ServiceBus`.
 3. Configure MongoDB in `appsettings.json`.
 4. Add shared services, JWT authentication, and messaging:

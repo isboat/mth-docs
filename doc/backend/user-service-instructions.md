@@ -1,5 +1,36 @@
 # User Service Detailed Instructions
 
+## Repository, Solution, and Project Names
+
+Create this service in its own GitHub repository. Use these names exactly so build automation, package references, and observability resource names remain predictable:
+
+| Item | Required name |
+| --- | --- |
+| GitHub repository | `memetokenhub-user-service` |
+| Solution | `MemeTokenHub.UserService.sln` |
+| API project | `src/MemeTokenHub.UserService.Api/MemeTokenHub.UserService.Api.csproj` |
+| Unit tests | `tests/MemeTokenHub.UserService.UnitTests/MemeTokenHub.UserService.UnitTests.csproj` |
+| Integration tests | `tests/MemeTokenHub.UserService.IntegrationTests/MemeTokenHub.UserService.IntegrationTests.csproj` |
+| Contract tests | `tests/MemeTokenHub.UserService.ContractTests/MemeTokenHub.UserService.ContractTests.csproj` |
+| MongoDB database | `MemeTokenHubUsers` |
+
+Bootstrap the repository from its root:
+
+```bash
+dotnet new sln -n MemeTokenHub.UserService
+dotnet new webapi -n MemeTokenHub.UserService.Api -o src/MemeTokenHub.UserService.Api
+dotnet new nunit -n MemeTokenHub.UserService.UnitTests -o tests/MemeTokenHub.UserService.UnitTests
+dotnet new nunit -n MemeTokenHub.UserService.IntegrationTests -o tests/MemeTokenHub.UserService.IntegrationTests
+dotnet new nunit -n MemeTokenHub.UserService.ContractTests -o tests/MemeTokenHub.UserService.ContractTests
+dotnet sln MemeTokenHub.UserService.sln add src/MemeTokenHub.UserService.Api/MemeTokenHub.UserService.Api.csproj tests/MemeTokenHub.UserService.UnitTests/MemeTokenHub.UserService.UnitTests.csproj tests/MemeTokenHub.UserService.IntegrationTests/MemeTokenHub.UserService.IntegrationTests.csproj tests/MemeTokenHub.UserService.ContractTests/MemeTokenHub.UserService.ContractTests.csproj
+dotnet add tests/MemeTokenHub.UserService.UnitTests/MemeTokenHub.UserService.UnitTests.csproj reference src/MemeTokenHub.UserService.Api/MemeTokenHub.UserService.Api.csproj
+dotnet add tests/MemeTokenHub.UserService.IntegrationTests/MemeTokenHub.UserService.IntegrationTests.csproj reference src/MemeTokenHub.UserService.Api/MemeTokenHub.UserService.Api.csproj
+dotnet add tests/MemeTokenHub.UserService.ContractTests/MemeTokenHub.UserService.ContractTests.csproj reference src/MemeTokenHub.UserService.Api/MemeTokenHub.UserService.Api.csproj
+dotnet add src/MemeTokenHub.UserService.Api/MemeTokenHub.UserService.Api.csproj package MemeTokenHub.Shared --version <pinned-version>
+```
+
+Do not add another service repository as a project reference or Git submodule. Consume `MemeTokenHub.Shared` from the private NuGet feed with a centrally pinned version, and communicate with other services only through versioned HTTP/event contracts. The API project may later be split into Domain, Application, and Infrastructure projects inside this same solution without changing the repository or solution name.
+
 ## Overview
 
 The User Service is a core microservice in the Meme Token Hub backend architecture. It manages user profiles, authentication, roles, and related data. Based on the project overview and component diagram, this service supports the authenticated user experience, role-based access, and integration with social features.
@@ -153,7 +184,7 @@ When a user logs in via Privy on the frontend, a token exchange is needed:
 ## Implementation Guidance
 
 ### ASP.NET Core Setup
-1. Create Web API project: `dotnet new webapi -n UserService`.
+1. Create the named solution, API, and test projects with the repository bootstrap commands above.
 2. Add packages: `Microsoft.AspNetCore.Authentication.JwtBearer`, `MongoDB.Driver`, `Azure.Messaging.ServiceBus`.
 3. Configure MongoDB in `appsettings.json`: Connection string.
 4. Add shared JWT authentication, shared services, and messaging:

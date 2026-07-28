@@ -1,5 +1,36 @@
 # Payment Service Detailed Instructions
 
+## Repository, Solution, and Project Names
+
+Create this service in its own GitHub repository. Use these names exactly so build automation, package references, and observability resource names remain predictable:
+
+| Item | Required name |
+| --- | --- |
+| GitHub repository | `memetokenhub-payment-service` |
+| Solution | `MemeTokenHub.PaymentService.sln` |
+| API project | `src/MemeTokenHub.PaymentService.Api/MemeTokenHub.PaymentService.Api.csproj` |
+| Unit tests | `tests/MemeTokenHub.PaymentService.UnitTests/MemeTokenHub.PaymentService.UnitTests.csproj` |
+| Integration tests | `tests/MemeTokenHub.PaymentService.IntegrationTests/MemeTokenHub.PaymentService.IntegrationTests.csproj` |
+| Contract tests | `tests/MemeTokenHub.PaymentService.ContractTests/MemeTokenHub.PaymentService.ContractTests.csproj` |
+| MongoDB database | `MemeTokenHubPayments` |
+
+Bootstrap the repository from its root:
+
+```bash
+dotnet new sln -n MemeTokenHub.PaymentService
+dotnet new webapi -n MemeTokenHub.PaymentService.Api -o src/MemeTokenHub.PaymentService.Api
+dotnet new nunit -n MemeTokenHub.PaymentService.UnitTests -o tests/MemeTokenHub.PaymentService.UnitTests
+dotnet new nunit -n MemeTokenHub.PaymentService.IntegrationTests -o tests/MemeTokenHub.PaymentService.IntegrationTests
+dotnet new nunit -n MemeTokenHub.PaymentService.ContractTests -o tests/MemeTokenHub.PaymentService.ContractTests
+dotnet sln MemeTokenHub.PaymentService.sln add src/MemeTokenHub.PaymentService.Api/MemeTokenHub.PaymentService.Api.csproj tests/MemeTokenHub.PaymentService.UnitTests/MemeTokenHub.PaymentService.UnitTests.csproj tests/MemeTokenHub.PaymentService.IntegrationTests/MemeTokenHub.PaymentService.IntegrationTests.csproj tests/MemeTokenHub.PaymentService.ContractTests/MemeTokenHub.PaymentService.ContractTests.csproj
+dotnet add tests/MemeTokenHub.PaymentService.UnitTests/MemeTokenHub.PaymentService.UnitTests.csproj reference src/MemeTokenHub.PaymentService.Api/MemeTokenHub.PaymentService.Api.csproj
+dotnet add tests/MemeTokenHub.PaymentService.IntegrationTests/MemeTokenHub.PaymentService.IntegrationTests.csproj reference src/MemeTokenHub.PaymentService.Api/MemeTokenHub.PaymentService.Api.csproj
+dotnet add tests/MemeTokenHub.PaymentService.ContractTests/MemeTokenHub.PaymentService.ContractTests.csproj reference src/MemeTokenHub.PaymentService.Api/MemeTokenHub.PaymentService.Api.csproj
+dotnet add src/MemeTokenHub.PaymentService.Api/MemeTokenHub.PaymentService.Api.csproj package MemeTokenHub.Shared --version <pinned-version>
+```
+
+Do not add another service repository as a project reference or Git submodule. Consume `MemeTokenHub.Shared` from the private NuGet feed with a centrally pinned version, and communicate with other services only through versioned HTTP/event contracts. The API project may later be split into Domain, Application, and Infrastructure projects inside this same solution without changing the repository or solution name.
+
 ## Overview
 
 The Payment Service handles payment processing for Meme Token Hub, integrating with Helio for checkout flows. Based on the project overview and component diagram, it supports token purchases and transaction management.
@@ -19,7 +50,7 @@ It ensures secure payment processing.
 - **Framework**: ASP.NET Core API.
 - **Database**: MongoDB.
 - **External Integration**: Helio API for payments.
-- **Communication**: REST APIs; optional Azure Service Bus for payment event notifications.
+- **Communication**: REST APIs and Azure Service Bus for required transactional-outbox event publishing.
 - **Deployment**: Azure App Service.
 
 ## Data Models

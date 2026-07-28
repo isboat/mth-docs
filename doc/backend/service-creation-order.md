@@ -17,6 +17,18 @@ Complete these platform foundations before implementing a domain service:
 
 This foundation is **stage 0**, not a microservice. Follow `shared-library-instructions.md` for package boundaries and do not turn the shared library into a distributed monolith.
 
+Every row below is a separate GitHub repository. The shared library is also a separate repository and is consumed only as a versioned NuGet package. Never place multiple services in one solution, add cross-repository project references, or use Git submodules to couple their builds.
+
+| Component | GitHub repository | Solution |
+| --- | --- | --- |
+| Shared library | `memetokenhub-shared` | `MemeTokenHub.Shared.sln` |
+| User Service | `memetokenhub-user-service` | `MemeTokenHub.UserService.sln` |
+| Token Service | `memetokenhub-token-service` | `MemeTokenHub.TokenService.sln` |
+| Social Service | `memetokenhub-social-service` | `MemeTokenHub.SocialService.sln` |
+| Claim Service | `memetokenhub-claim-service` | `MemeTokenHub.ClaimService.sln` |
+| Payment Service | `memetokenhub-payment-service` | `MemeTokenHub.PaymentService.sln` |
+| Notification Service | `memetokenhub-notification-service` | `MemeTokenHub.NotificationService.sln` |
+
 ## Required Service Order
 
 | Order | Service | Why it is created here | Exit criteria before continuing |

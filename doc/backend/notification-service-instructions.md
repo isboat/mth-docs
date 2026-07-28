@@ -1,5 +1,36 @@
 # Notification Service Detailed Instructions
 
+## Repository, Solution, and Project Names
+
+Create this service in its own GitHub repository. Use these names exactly so build automation, package references, and observability resource names remain predictable:
+
+| Item | Required name |
+| --- | --- |
+| GitHub repository | `memetokenhub-notification-service` |
+| Solution | `MemeTokenHub.NotificationService.sln` |
+| API project | `src/MemeTokenHub.NotificationService.Api/MemeTokenHub.NotificationService.Api.csproj` |
+| Unit tests | `tests/MemeTokenHub.NotificationService.UnitTests/MemeTokenHub.NotificationService.UnitTests.csproj` |
+| Integration tests | `tests/MemeTokenHub.NotificationService.IntegrationTests/MemeTokenHub.NotificationService.IntegrationTests.csproj` |
+| Contract tests | `tests/MemeTokenHub.NotificationService.ContractTests/MemeTokenHub.NotificationService.ContractTests.csproj` |
+| MongoDB database | `MemeTokenHubNotifications` |
+
+Bootstrap the repository from its root:
+
+```bash
+dotnet new sln -n MemeTokenHub.NotificationService
+dotnet new webapi -n MemeTokenHub.NotificationService.Api -o src/MemeTokenHub.NotificationService.Api
+dotnet new nunit -n MemeTokenHub.NotificationService.UnitTests -o tests/MemeTokenHub.NotificationService.UnitTests
+dotnet new nunit -n MemeTokenHub.NotificationService.IntegrationTests -o tests/MemeTokenHub.NotificationService.IntegrationTests
+dotnet new nunit -n MemeTokenHub.NotificationService.ContractTests -o tests/MemeTokenHub.NotificationService.ContractTests
+dotnet sln MemeTokenHub.NotificationService.sln add src/MemeTokenHub.NotificationService.Api/MemeTokenHub.NotificationService.Api.csproj tests/MemeTokenHub.NotificationService.UnitTests/MemeTokenHub.NotificationService.UnitTests.csproj tests/MemeTokenHub.NotificationService.IntegrationTests/MemeTokenHub.NotificationService.IntegrationTests.csproj tests/MemeTokenHub.NotificationService.ContractTests/MemeTokenHub.NotificationService.ContractTests.csproj
+dotnet add tests/MemeTokenHub.NotificationService.UnitTests/MemeTokenHub.NotificationService.UnitTests.csproj reference src/MemeTokenHub.NotificationService.Api/MemeTokenHub.NotificationService.Api.csproj
+dotnet add tests/MemeTokenHub.NotificationService.IntegrationTests/MemeTokenHub.NotificationService.IntegrationTests.csproj reference src/MemeTokenHub.NotificationService.Api/MemeTokenHub.NotificationService.Api.csproj
+dotnet add tests/MemeTokenHub.NotificationService.ContractTests/MemeTokenHub.NotificationService.ContractTests.csproj reference src/MemeTokenHub.NotificationService.Api/MemeTokenHub.NotificationService.Api.csproj
+dotnet add src/MemeTokenHub.NotificationService.Api/MemeTokenHub.NotificationService.Api.csproj package MemeTokenHub.Shared --version <pinned-version>
+```
+
+Do not add another service repository as a project reference or Git submodule. Consume `MemeTokenHub.Shared` from the private NuGet feed with a centrally pinned version, and communicate with other services only through versioned HTTP/event contracts. The API project may later be split into Domain, Application, and Infrastructure projects inside this same solution without changing the repository or solution name.
+
 ## Overview
 
 The Notification Service handles event-driven notifications for Meme Token Hub. Based on the project overview and component diagram, it sends alerts for claim approvals, new tokens, and social activity.

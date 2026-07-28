@@ -6,6 +6,8 @@ This document is the implementation contract that makes the User, Token, Social,
 
 Use `service-creation-order.md` for the dependency-driven build sequence and the integration gate that must pass before beginning each subsequent service.
 
+Each bounded context and the shared library lives in its own GitHub repository and .NET solution. Services consume the shared library as a pinned NuGet package and never reference another repository's project; repository, solution, project, and package names are authoritative in the corresponding service instruction file.
+
 ## Runtime Topology
 
 ```text

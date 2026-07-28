@@ -1,5 +1,36 @@
 # Token Service Detailed Instructions
 
+## Repository, Solution, and Project Names
+
+Create this service in its own GitHub repository. Use these names exactly so build automation, package references, and observability resource names remain predictable:
+
+| Item | Required name |
+| --- | --- |
+| GitHub repository | `memetokenhub-token-service` |
+| Solution | `MemeTokenHub.TokenService.sln` |
+| API project | `src/MemeTokenHub.TokenService.Api/MemeTokenHub.TokenService.Api.csproj` |
+| Unit tests | `tests/MemeTokenHub.TokenService.UnitTests/MemeTokenHub.TokenService.UnitTests.csproj` |
+| Integration tests | `tests/MemeTokenHub.TokenService.IntegrationTests/MemeTokenHub.TokenService.IntegrationTests.csproj` |
+| Contract tests | `tests/MemeTokenHub.TokenService.ContractTests/MemeTokenHub.TokenService.ContractTests.csproj` |
+| MongoDB database | `MemeTokenHubTokens` |
+
+Bootstrap the repository from its root:
+
+```bash
+dotnet new sln -n MemeTokenHub.TokenService
+dotnet new webapi -n MemeTokenHub.TokenService.Api -o src/MemeTokenHub.TokenService.Api
+dotnet new nunit -n MemeTokenHub.TokenService.UnitTests -o tests/MemeTokenHub.TokenService.UnitTests
+dotnet new nunit -n MemeTokenHub.TokenService.IntegrationTests -o tests/MemeTokenHub.TokenService.IntegrationTests
+dotnet new nunit -n MemeTokenHub.TokenService.ContractTests -o tests/MemeTokenHub.TokenService.ContractTests
+dotnet sln MemeTokenHub.TokenService.sln add src/MemeTokenHub.TokenService.Api/MemeTokenHub.TokenService.Api.csproj tests/MemeTokenHub.TokenService.UnitTests/MemeTokenHub.TokenService.UnitTests.csproj tests/MemeTokenHub.TokenService.IntegrationTests/MemeTokenHub.TokenService.IntegrationTests.csproj tests/MemeTokenHub.TokenService.ContractTests/MemeTokenHub.TokenService.ContractTests.csproj
+dotnet add tests/MemeTokenHub.TokenService.UnitTests/MemeTokenHub.TokenService.UnitTests.csproj reference src/MemeTokenHub.TokenService.Api/MemeTokenHub.TokenService.Api.csproj
+dotnet add tests/MemeTokenHub.TokenService.IntegrationTests/MemeTokenHub.TokenService.IntegrationTests.csproj reference src/MemeTokenHub.TokenService.Api/MemeTokenHub.TokenService.Api.csproj
+dotnet add tests/MemeTokenHub.TokenService.ContractTests/MemeTokenHub.TokenService.ContractTests.csproj reference src/MemeTokenHub.TokenService.Api/MemeTokenHub.TokenService.Api.csproj
+dotnet add src/MemeTokenHub.TokenService.Api/MemeTokenHub.TokenService.Api.csproj package MemeTokenHub.Shared --version <pinned-version>
+```
+
+Do not add another service repository as a project reference or Git submodule. Consume `MemeTokenHub.Shared` from the private NuGet feed with a centrally pinned version, and communicate with other services only through versioned HTTP/event contracts. The API project may later be split into Domain, Application, and Infrastructure projects inside this same solution without changing the repository or solution name.
+
 ## Overview
 
 The Token Service is a core microservice in the Meme Token Hub backend, focused on token discovery and metadata management. Based on the project overview and component diagram, it provides the centralized hub for browsing, searching, and exploring meme tokens, supporting both anonymous and authenticated users.
@@ -21,7 +52,7 @@ It enables public browsing and supports claim workflows by providing token detai
 - **Framework**: ASP.NET Core API (Web API project).
 - **Database**: MongoDB (document-based for flexible token data).
 - **External APIs**: Integrate with blockchain explorers (e.g., Etherscan, Solscan) for on-chain data.
-- **Communication**: REST APIs; optional Azure Service Bus for publishing token-related events (uses shared messaging patterns).
+- **Communication**: REST APIs and Azure Service Bus for required outbox publishing and projection consumers (using shared messaging contracts).
 - **Deployment**: Publish to Azure App Service or cloud VM.
 
 ## Data Models
@@ -124,7 +155,7 @@ Base URL: `/api/tokens`
 ## Implementation Guidance
 
 ### ASP.NET Core Setup
-1. Create Web API project: `dotnet new webapi -n TokenService`.
+1. Create the named solution, API, and test projects with the repository bootstrap commands above.
 2. Add packages: `MongoDB.Driver`, `HttpClient` for external APIs, `Azure.Messaging.ServiceBus`.
 3. Configure MongoDB in `appsettings.json`.
 4. Add shared services, JWT authentication, and messaging:

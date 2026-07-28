@@ -1,7 +1,28 @@
-next prompt: update services documents to use th shared messaging
-make sure to select backend folder
-
 # Shared Library Detailed Instructions
+
+## Repository, Solution, Project, and Package Names
+
+The shared library has its own GitHub repository and release lifecycle. Use these names exactly:
+
+| Item | Required name |
+| --- | --- |
+| GitHub repository | `memetokenhub-shared` |
+| Solution | `MemeTokenHub.Shared.sln` |
+| Library project | `src/MemeTokenHub.Shared/MemeTokenHub.Shared.csproj` |
+| Unit tests | `tests/MemeTokenHub.Shared.UnitTests/MemeTokenHub.Shared.UnitTests.csproj` |
+| Package ID | `MemeTokenHub.Shared` |
+
+Bootstrap the repository from its root:
+
+```bash
+dotnet new sln -n MemeTokenHub.Shared
+dotnet new classlib -n MemeTokenHub.Shared -o src/MemeTokenHub.Shared
+dotnet new nunit -n MemeTokenHub.Shared.UnitTests -o tests/MemeTokenHub.Shared.UnitTests
+dotnet sln MemeTokenHub.Shared.sln add src/MemeTokenHub.Shared/MemeTokenHub.Shared.csproj tests/MemeTokenHub.Shared.UnitTests/MemeTokenHub.Shared.UnitTests.csproj
+dotnet add tests/MemeTokenHub.Shared.UnitTests/MemeTokenHub.Shared.UnitTests.csproj reference src/MemeTokenHub.Shared/MemeTokenHub.Shared.csproj
+```
+
+CI must test, pack, and publish `MemeTokenHub.Shared` to a private NuGet feed using semantic versions. Service repositories consume a pinned package version; they must not use project references, Git submodules, copied source files, or a shared checkout. Keep backward-compatible event contracts during rolling upgrades and never place service-specific domain logic in this package.
 
 ## Overview
 
@@ -20,22 +41,17 @@ The Shared Library provides:
 
 ## Project Setup
 
-1. Create class library project:
+1. From the shared-library repository root, add required packages to the named library project:
    ```
-   dotnet new classlib -n MemeTokenHub.Shared
-   ```
-
-2. Add NuGet packages:
-   ```
-   dotnet add package MongoDB.Driver
-   dotnet add package System.IdentityModel.Tokens.Jwt
-   dotnet add package Microsoft.Extensions.Logging
-   dotnet add package Microsoft.Extensions.Configuration
+   dotnet add src/MemeTokenHub.Shared/MemeTokenHub.Shared.csproj package MongoDB.Driver
+   dotnet add src/MemeTokenHub.Shared/MemeTokenHub.Shared.csproj package System.IdentityModel.Tokens.Jwt
+   dotnet add src/MemeTokenHub.Shared/MemeTokenHub.Shared.csproj package Microsoft.Extensions.Logging
+   dotnet add src/MemeTokenHub.Shared/MemeTokenHub.Shared.csproj package Microsoft.Extensions.Configuration
    ```
 
-3. Reference in all services:
+2. Pack and publish a semantic version from CI. In each independent service repository, install that exact version from the private feed:
    ```
-   dotnet add reference ../MemeTokenHub.Shared/MemeTokenHub.Shared.csproj
+   dotnet add <service-api.csproj> package MemeTokenHub.Shared --version <pinned-version>
    ```
 
 ## Core Components
