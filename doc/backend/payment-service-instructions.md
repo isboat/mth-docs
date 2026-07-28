@@ -108,3 +108,31 @@ Base URL: `/api/payments`
 3. On success: Update User Service.
 
 This spec enables an AI agent to build the Payment Service.
+## Mission-Aligned Creator Monetization Contract
+
+Payments may fund clearly labelled KOL subscriptions, tips, and premium insights. Monetization must remain separate from organic rankings, sentiment, verification, and KOL-support timestamps. The Payment Service owns entitlements and webhook-confirmed payment state; the browser never grants access based on a checkout callback.
+
+Add payment `purpose` (`TokenPurchase`, `CreatorSubscription`, `Tip`, or `PremiumPost`), `creatorId`, optional `postId`, and transparent platform/creator fee fields. Store payout configuration outside public user data.
+
+### Additional Endpoints
+
+1. **POST /api/payments/creator-checkout**
+   - Start a subscription, tip, or premium-post checkout.
+   - Body: `{ "creatorId": "string", "purpose": "CreatorSubscription|Tip|PremiumPost", "postId": "string?", "amount": "number", "currency": "string" }`.
+   - Auth: Required.
+
+2. **GET /api/payments/me/entitlements**
+   - Return active creator subscriptions and purchased premium-post access.
+   - Query: `creatorId`, `postId`.
+   - Auth: Required.
+
+3. **DELETE /api/payments/subscriptions/{subscriptionId}**
+   - Cancel renewal without revoking access already paid through its expiry.
+   - Auth: Required (subscription owner).
+
+4. **GET /api/payments/creators/me/earnings**
+   - Return authenticated creator earnings and transaction summaries.
+   - Query: `from`, `to`, `limit`, `offset`.
+   - Auth: Required (KOL/Creator).
+
+Amounts and access products must be resolved and validated server-side rather than trusted from the client. Verify Helio signatures, make webhook processing idempotent, disclose price/fees/renewal terms before redirect, and publish payment events for notifications only after server confirmation.

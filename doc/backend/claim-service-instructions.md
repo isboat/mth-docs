@@ -138,3 +138,29 @@ await _claimEventPublisher.PublishClaimApprovedEventAsync(claimApprovedEvent);
 3. On approval: Emit event to Notification Service.
 
 This spec enables an AI agent to build the Claim Service.
+## Mission-Aligned Verification and Project Claims
+
+Claims establish transparent project ownership and social identity; they are not paid promotion. Add claim types `ProjectOwnership`, `SocialIdentity`, and `OfficialRepresentative`. Proof can reference a contract-wallet signature, DNS/site proof, or a connected social channel. The service must record the proof method, immutable submission snapshot, moderation reason code, and audit timestamps while keeping sensitive raw proofs private.
+
+### Additional Endpoints
+
+1. **GET /api/claims/{claimId}/public-status**
+   - Return only claim type, token/user identifiers, status, and verification timestamps for public badges.
+   - Auth: Optional.
+
+2. **GET /api/claims/reviewed**
+   - Paginated moderator audit history.
+   - Query: `status`, `reviewerId`, `limit`, `offset`.
+   - Auth: Moderator.
+
+3. **POST /api/claims/{claimId}/appeal**
+   - Submit one reasoned appeal for a rejected claim.
+   - Body: `{ "reason": "string", "proofFields": {}, "attachments": [] }`.
+   - Auth: Required (claim owner).
+
+4. **POST /api/claims/attachments/upload-url**
+   - Return a short-lived signed upload for approved proof file types.
+   - Body: `{ "fileName": "string", "contentType": "string" }`.
+   - Auth: Required.
+
+Validate token existence and claimant identity server-side. Publishing an approval updates the token/user verification projection and notifies the claimant. Never reveal reviewer-only notes or private evidence on public token/profile pages.

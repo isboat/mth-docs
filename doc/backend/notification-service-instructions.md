@@ -147,3 +147,31 @@ public async Task HandleClaimApprovedEventAsync(ClaimApprovedEvent @event)
 2. Notification Service listens, sends alert based on user preferences.
 
 This spec enables an AI agent to build the Notification Service.
+## Mission-Aligned Notification Contract
+
+Notifications help fans track KOLs, projects, and networks without becoming spam. Add types for `ProjectPublished`, `KolSupportedToken`, `NewFollower`, `NewPost`, `VoteMilestone`, `Subscription`, and verification/claim updates. Preferences must support per-event-type and per-channel settings plus a digest frequency.
+
+### Additional Endpoints
+
+1. **GET /api/notifications/me**
+   - Paginated notifications for the JWT subject.
+   - Query: `unreadOnly`, `limit`, `offset`.
+   - Auth: Required.
+
+2. **GET /api/notifications/me/preferences**
+   - Return event/channel preferences and digest frequency.
+   - Auth: Required.
+
+3. **PUT /api/notifications/me/preferences**
+   - Update allow-listed event/channel preferences.
+   - Auth: Required.
+
+4. **PUT /api/notifications/{notificationId}/read**
+   - Mark one owned in-app notification read.
+   - Auth: Required.
+
+5. **PUT /api/notifications/read-all**
+   - Mark the current user's in-app notifications read.
+   - Auth: Required.
+
+Prefer these subject-derived `me` routes in new clients; retain user-ID routes as compatibility routes that enforce path ID equals JWT subject. Batch high-volume vote activity into milestones/digests, honor unfollows and opt-outs immediately, and never allow the browser to call `/send`.

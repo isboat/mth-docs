@@ -239,3 +239,80 @@ Base URL: `/api/social`
 - Badges awarded at thresholds (e.g., TopCreator at 500 points).
 
 This spec enables an AI agent to build the Social Service.
+## Mission-Aligned Community, Support, and Sentiment Contract
+
+The Social Service is the source of truth for fans tracking people, projects, and networks; KOLs timestamping public support; community voting; and influencer content. Social actions must be public and auditable where appropriate without exposing private follower data or enabling vote manipulation.
+
+### Model Additions
+
+- Extend follows with `targetType` (`User`, `Token`, or `Network`) and `targetId`. Enforce one active relationship per follower/target.
+- Add `TokenSupport` with `supportId`, `kolUserId`, `tokenId`, optional `statement`, `createdAt`, and optional `withdrawnAt`. Never rewrite `createdAt`; withdrawal is a separate timestamp so historical support is not misleading.
+- Add `Vote` with `userId`, `tokenId`, `value` (`Hot` or `NotHot`), and timestamps. Enforce one current vote per user/token and retain changes for abuse review.
+- Add `Post` with `postId`, `authorId`, optional `tokenId`, `content`, `mediaUrls`, `access` (`Public` or `Subscribers`), timestamps, and moderation status.
+
+### Additional Endpoints
+
+1. **POST /api/social/follows**
+   - Follow a user/KOL, token project, or network.
+   - Body: `{ "targetType": "User|Token|Network", "targetId": "string" }`.
+   - Auth: Required.
+
+2. **DELETE /api/social/follows/{targetType}/{targetId}**
+   - Stop following the selected target using the current JWT identity.
+   - Auth: Required.
+
+3. **GET /api/social/follows/me**
+   - Return the current user's tracked people, projects, and networks.
+   - Query: `targetType`, `limit`, `offset`.
+   - Auth: Required.
+
+4. **POST /api/social/tokens/{tokenId}/support**
+   - Create a timestamped KOL endorsement.
+   - Body: `{ "statement": "string" }`.
+   - Auth: Required (KOL/Creator with verified social identity).
+
+5. **DELETE /api/social/tokens/{tokenId}/support**
+   - Withdraw current KOL support without deleting its historical timestamp.
+   - Auth: Required (support owner).
+
+6. **GET /api/social/tokens/{tokenId}/supporters**
+   - Return active and, when requested, withdrawn timestamped KOL support.
+   - Query: `includeWithdrawn=false`, `limit`, `offset`.
+   - Auth: Optional.
+
+7. **POST /api/social/tokens/{tokenId}/vote**
+   - Cast or replace the current user's sentiment vote.
+   - Body: `{ "value": "Hot|NotHot" }`.
+   - Auth: Required.
+
+8. **DELETE /api/social/tokens/{tokenId}/vote**
+   - Remove the current user's active vote.
+   - Auth: Required.
+
+9. **GET /api/social/tokens/{tokenId}/vote**
+   - Return aggregate counts plus the authenticated viewer's vote when available.
+   - Auth: Optional.
+
+10. **POST /api/social/posts**
+    - Publish KOL/developer insight or project/community content.
+    - Body: `{ "tokenId": "string?", "content": "string", "mediaUrls": [], "access": "Public|Subscribers" }`.
+    - Auth: Required (KOL/Creator/Developer).
+
+11. **PUT /api/social/posts/{postId}** and **DELETE /api/social/posts/{postId}**
+    - Edit or remove owned content; moderators may remove policy-violating content.
+    - Auth: Required (owner or Moderator).
+
+12. **GET /api/social/posts/{postId}**
+    - Return a post when the viewer satisfies its access policy.
+    - Auth: Optional for public posts; required entitlement for subscriber posts.
+
+13. **GET /api/social/posts**
+    - Public/content feed.
+    - Query: `authorId`, `tokenId`, `access`, `limit`, `offset`.
+    - Auth: Optional; subscriber content requires authentication and entitlement.
+
+The existing `/follow` and `/unfollow` user-only endpoints remain compatibility aliases for `targetType=User`. Social Service is the sole browser-facing authority for likes, comments, votes, follows, and KOL support; Token Service stores only denormalized aggregate projections. Emit events after each accepted action so feeds, token aggregates, and notifications converge.
+
+### Trust and Safety
+
+Rate-limit writes, prevent self-follow farming, flag coordinated voting, sanitize post/comment content, and give moderators an audit trail. Verified badges and support timestamps must be server-derived. Clearly label subscriber content and sponsorships; purchasing access must never boost organic sentiment or reputation.

@@ -294,3 +294,34 @@ await _userEventPublisher.PublishUserUpdatedEventAsync(userUpdatedEvent);
 This detailed spec allows an AI agent to generate the ASP.NET Core API code, MongoDB models, Privy integration, JWT exchange logic, and event publishing
 
 This detailed spec allows an AI agent to generate the ASP.NET Core API code, MongoDB models, Privy integration, and JWT exchange logic for the User Service.
+## Mission-Aligned Identity and Influencer Profiles
+
+Profiles must make project ownership and influence understandable without implying endorsement by MemeTokenHub. Extend roles to `Fan`, `KOL`, and `Developer` while retaining `Moderator`; migrate legacy `Collector` to `Fan` and legacy `Creator` to either `KOL` or `Developer` based on verified account type. Authorization policies should use capabilities during migration so older JWTs continue to work.
+
+Add `displayName`, `accountType`, and these profile fields: `bannerUrl`, structured `socialChannels`, `socialVerificationStatus`, `followerCount`, `projectsCount`, and optional creator monetization settings. Never expose email, wallet proofs, payout details, or notification settings in public DTOs.
+
+### Additional Endpoints
+
+1. **POST /api/users/{userId}/social-channels**
+   - Connect a social account using provider authorization proof.
+   - Body: `{ "platform": "string", "authorizationCode": "string", "redirectUri": "string" }`.
+   - Auth: Required (same user).
+
+2. **DELETE /api/users/{userId}/social-channels/{platform}**
+   - Disconnect a social account and remove its verified state.
+   - Auth: Required (same user or Moderator).
+
+3. **POST /api/users/{userId}/social-channels/{platform}/verify**
+   - Complete a provider-backed verification challenge.
+   - Body: provider challenge response.
+   - Auth: Required (same user).
+
+4. **GET /api/users/{userId}/social-channels**
+   - Return public connected-channel handles and verification timestamps only.
+   - Auth: Optional.
+
+5. **GET /api/users/me**
+   - Return the authenticated private profile and capabilities for frontend bootstrapping.
+   - Auth: Required.
+
+User search must accept `accountType`, `verified`, and `network` filters so fans can find KOLs and developers. The role update endpoint must not let a Moderator self-grant privileges or assign Moderator; reserve elevated-role administration for an Admin policy. Publish `UserUpdatedEvent` when public profile or verification state changes.

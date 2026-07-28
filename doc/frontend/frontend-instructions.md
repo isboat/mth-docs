@@ -1,5 +1,17 @@
 # Meme Token Hub Frontend Instructions
 
+## Product Mission
+
+MemeTokenHub is the dedicated social home for meme-token communities. It gives projects a fast, low-cost way to publish a recognizable home with a logo, banner, official links, network, and contract details, while giving fans a safer place to discover projects and understand genuine community direction.
+
+The product is built for three primary journeys:
+
+- **Fans / meme-token lovers** discover trending projects, follow KOLs, projects, and networks, join community discussion, and vote on what is hot.
+- **KOLs / influencers** connect and verify social channels, publish insights, visibly and immutably timestamp support for projects, grow an audience, and monetize clearly labelled content.
+- **Developers** launch and maintain project pages, connect directly with communities, measure sentiment, and gain transparent organic visibility.
+
+Community trust is part of every feature: distinguish organic ranking from sponsorship, preserve endorsement and moderation timestamps, display verification provenance, minimize private data, and never allow payment to purchase reputation, votes, or organic trend position.
+
 ## Overview
 
 Build the frontend as a modern, meme-token oriented experience with a polished, community-first interface. The app should feel bold, playful, and easy to navigate while supporting serious token discovery, creator/collector connection, claim workflows, and authenticated profile features.
@@ -19,7 +31,7 @@ Use:
 
 ### Authentication
 - `@privy-io/react-auth` to handle login, registration, session persistence, and user guard behavior
-- Support login flows for collectors, creators, and moderators
+- Support login flows for fans, KOLs, developers, and moderators
 - Ensure anonymous browsing is available until the user authenticates
 - Implement a Privy token exchange: frontend receives Privy token, sends it to backend exchange endpoint, and stores the returned JWT for protected requests
 
@@ -50,14 +62,15 @@ Use:
 ### Authenticated experience
 - Authenticated users should have access to:
   - a dashboard with claim status, activity, notifications, and purchase history
-  - saved tokens and watchlists once corresponding backend contracts are added
+  - tracked KOLs, projects, and networks synchronized through generalized follows
   - token claim submission and status tracking
   - creator/collector profile editing and social verification
   - in-app notifications and personalized recommendations
 
 ### Persona-driven flows
-- Creator / KOL profile owners: publish token launches, update pages, and view follower activity
-- Collectors / Devs: discover new meme tokens, save drops, submit claims, and track approvals
+- KOLs / influencers: verify social channels, publish insights, timestamp project support, grow followers, and manage monetized content
+- Developers: launch branded project homes, update official links/media, and measure community direction
+- Fans: discover projects, follow KOLs/projects/networks, vote, discuss, submit claims, and track approvals
 - Moderator / approver: review pending claims and approve social validation workflows
 
 ## Recommended Pages and Components
@@ -71,10 +84,10 @@ Use:
   - Token metadata, on-chain info, social proof, and community chatter
   - Claim status, purchase actions, and token analytics
 - Profile
-  - User profile with bio, wallets, reputation badges, and saved tokens
+  - User profile with bio, verified social channels, reputation badges, support, and projects
   - Creator profile with published tokens and audience stats
 - Dashboard
-  - Personalized feed, saved items, watchlist, and claim history
+  - Personalized feed, tracked KOLs/projects/networks, notifications, purchases, and claim history
 - Claim submission
   - Guided claim form with attachments, proof fields, and status updates
 - Moderator queue
@@ -104,9 +117,9 @@ Use:
    - Receive a backend-issued JWT.
    - Store the JWT in memory or secure storage and attach it to authenticated API requests.
 5. Use a fast onboarding flow that supports email or wallet-linked registration if available.
-6. Persist user profile preferences through the User Service. Keep saved tokens,
-   watchlists, and claim drafts local or feature-flagged until backend contracts are
-   added; do not present them as cross-device data.
+6. Persist user profile preferences through the User Service and tracked people,
+   projects, and networks through Social Service. Keep claim drafts local or
+   feature-flagged until a backend draft contract is added.
 
 ## Payment Integration
 
@@ -182,8 +195,7 @@ or the Helio confirmation webhook directly from browser code.
 The user document contains `userId`, `username`, optional `email` and
 `walletAddress`, `role`, nested `profile` (`bio`, `avatarUrl`, `socialLinks`,
 `reputationScore`, `badges`), nested `preferences`, timestamps, and `isVerified`.
-Use the backend role values exactly: `Anonymous`, `Authenticated`, `Creator`,
-`Collector`, and `Moderator`.
+Use the mission-aligned account types `Fan`, `KOL`, `Developer`, and `Moderator`. During backend migration, map legacy `Collector` to `Fan` and resolve legacy `Creator` through the capabilities returned by `GET /api/users/me`; do not infer permissions from labels alone.
 
 ### Discovery, token pages, and creator publishing
 
@@ -222,12 +234,10 @@ until the backend adds a total count, consider a page complete when fewer than
 | Comment on token | `POST /api/social/tokens/{tokenId}/comment` | `{ content }` | Required | Validate non-empty content, then refresh engagement. |
 | Token engagement | `GET /api/social/tokens/{tokenId}/engagement` | Path: `tokenId` | Optional | Load likes and comments for community chatter on Token Details. |
 
-Both Token Service and Social Service document a token-like endpoint. The frontend
-must select **one** authoritative mutation with the backend team/configuration and
-must not call both for a single click, or likes may be duplicated. Prefer Social
-Service when the UI also uses its comments/engagement model; use Token Service only
-when its `socialProof` is authoritative. Likewise, do not merge the two returned
-counts without a defined backend reconciliation rule.
+Both Token Service and Social Service historically document a token-like endpoint.
+Mission-aligned clients must use Social Service as the authoritative engagement
+writer and must not call both for a single click. Token Service `socialProof` is an
+eventually consistent projection; do not add its count to the Social response.
 
 ### Claims and moderation
 
@@ -255,9 +265,8 @@ flow, not raw browser files to an undocumented API.
 
 Notifications have `notificationId`, `userId`, `type` (`ClaimApproval`,
 `NewToken`, or `Follower`), `message`, `channels`, `status`, and delivery timestamps.
-The backend does not document mark-read, unread-count, delete, or preference-read
-endpoints. The frontend must not imply durable read state unless those contracts are
-added; local read state is device-specific only.
+New mission endpoints below provide preferences and durable read state. Keep these
+legacy user-ID routes only for compatibility while migrating to `/me` routes.
 
 ### Checkout, confirmation, receipts, and purchase history
 
@@ -344,33 +353,115 @@ run in parallel, but dependent requests must wait for their IDs/auth state.
 4. Display the server-confirmed status and `receiptUrl`; provide retry/support UI for
    `Failed` and a pending state for delayed webhook processing.
 
+## Mission Feature API Extensions
+
+The following contracts complete the product mission and are required alongside the
+core endpoint catalog above. Prefer subject-derived `/me` routes for authenticated
+data and the generalized follow API for new code; older user-ID and `/follow`
+routes are compatibility contracts only.
+
+### Fast project launch and discoverability
+
+| Feature | Endpoint | Request/Auth | Frontend behavior |
+| --- | --- | --- | --- |
+| Upload project art | `POST /api/tokens/media/upload-url` | `{ fileName, contentType, assetType: "Logo"\|"Banner" }`; Developer auth | Upload directly to the returned signed URL, then put the returned `assetUrl` in the draft. Validate type, dimensions, and size before requesting the URL. |
+| Publish project home | `POST /api/tokens/{tokenId}/publish` | Owner/Moderator auth | Require logo, banner, official links, network, and contract data; show the server-set `publishedAt`. |
+| Creator projects | `GET /api/tokens/by-creator/{userId}?limit=&offset=` | Optional auth | Populate developer/KOL profile project tabs without downloading every token. |
+| Network directory | `GET /api/tokens/networks` | Public | Populate network discovery and follow controls from server-supported values. |
+| Sentiment history | `GET /api/tokens/{tokenId}/sentiment?window=24h\|7d\|30d\|all` | Public | Render hot/not-hot totals and time-series direction with the selected window. Do not describe the result as investment advice. |
+
+Token create/edit forms must include `logoUrl`, `bannerUrl`, `websiteUrl`, structured
+`socialLinks`, and `network`. `GET /api/tokens` also supports `network` and
+`creatorId`. Always label sponsored placement; never mix it into organic trending.
+
+### Tracking KOLs, projects, and networks
+
+| Feature | Endpoint | Request/Auth | Frontend behavior |
+| --- | --- | --- | --- |
+| Follow any target | `POST /api/social/follows` | `{ targetType: "User"\|"Token"\|"Network", targetId }`; required | Use one reusable follow control across KOL, project, and network pages. |
+| Unfollow target | `DELETE /api/social/follows/{targetType}/{targetId}` | Required | Update the matching cached relationship only after success or roll back optimistic UI. |
+| My tracked targets | `GET /api/social/follows/me?targetType=&limit=&offset=` | Required | Power dashboard tabs for people, projects, and networks. |
+
+The original `POST /api/social/follow` and `/unfollow` routes remain user-follow
+aliases. New UI should not mix them with generalized follows in the same action.
+
+### Timestamped KOL support and verified identity
+
+| Feature | Endpoint | Request/Auth | Frontend behavior |
+| --- | --- | --- | --- |
+| Connect channel | `POST /api/users/{userId}/social-channels` | Provider authorization code and redirect URI; same user | Complete provider OAuth without exposing provider secrets to browser storage. |
+| Verify channel | `POST /api/users/{userId}/social-channels/{platform}/verify` | Provider challenge response; same user | Display verification only from the server response. |
+| Disconnect channel | `DELETE /api/users/{userId}/social-channels/{platform}` | Same user/Moderator | Warn that KOL support capability may be affected. |
+| Public channels | `GET /api/users/{userId}/social-channels` | Public | Show handles, platforms, and server verification timestamps—not authorization tokens. |
+| Private bootstrap | `GET /api/users/me` | Required | Load private profile and capabilities after JWT exchange; use capabilities for route/action guards. |
+| Timestamp support | `POST /api/social/tokens/{tokenId}/support` | `{ statement }`; verified KOL | Show the immutable server `createdAt`; never create a client-side “official” timestamp. |
+| Withdraw support | `DELETE /api/social/tokens/{tokenId}/support` | Support owner | Preserve the original record and display withdrawal time when history is shown. |
+| Project supporters | `GET /api/social/tokens/{tokenId}/supporters?includeWithdrawn=&limit=&offset=` | Public | Render active verified supporters and clearly distinguish withdrawn historical support. |
+
+### Community votes and hype direction
+
+| Feature | Endpoint | Request/Auth | Frontend behavior |
+| --- | --- | --- | --- |
+| Cast/change vote | `POST /api/social/tokens/{tokenId}/vote` | `{ value: "Hot"\|"NotHot" }`; required | One current vote per user; replace the selected value and refresh aggregate sentiment. |
+| Remove vote | `DELETE /api/social/tokens/{tokenId}/vote` | Required | Clear the viewer selection and refresh aggregates. |
+| Vote state | `GET /api/social/tokens/{tokenId}/vote` | Optional | Render totals and, when logged in, the viewer's current selection. |
+
+Voting UI must be rate-limit aware, must not promise financial outcomes, and must
+not equate paid promotion with community sentiment. Social Service is authoritative
+for votes and engagement; Token Service sentiment is its aggregate projection.
+
+### Insights, community content, and KOL monetization
+
+| Feature | Endpoint | Request/Auth | Frontend behavior |
+| --- | --- | --- | --- |
+| Content feed | `GET /api/social/posts?authorId=&tokenId=&access=&limit=&offset=` | Optional | Show public posts and only entitled subscriber previews/content. |
+| Post details | `GET /api/social/posts/{postId}` | Optional/public or entitled subscriber | Handle `403` with a subscription call to action, not a missing-content state. |
+| Publish insight | `POST /api/social/posts` | `{ tokenId?, content, mediaUrls, access }`; KOL/Developer | Label subscriber-only posts before publishing and sanitize previews. |
+| Edit/delete insight | `PUT /api/social/posts/{postId}` / `DELETE /api/social/posts/{postId}` | Owner/Moderator | Refresh feeds/details and preserve an appropriate removed-content state. |
+| Start creator payment | `POST /api/payments/creator-checkout` | `{ creatorId, purpose, postId?, amount, currency }`; required | Use for subscription, tip, or premium-post checkout. Server pricing is authoritative. |
+| Check entitlements | `GET /api/payments/me/entitlements?creatorId=&postId=` | Required | Gate subscriber posts only from server-confirmed entitlements. |
+| Cancel renewal | `DELETE /api/payments/subscriptions/{subscriptionId}` | Subscription owner | Display paid-through expiry returned by the server; do not imply immediate refund. |
+| Creator earnings | `GET /api/payments/creators/me/earnings?from=&to=&limit=&offset=` | KOL/Creator | Private creator dashboard only; never cache into public profile data. |
+
+After Helio returns, show “confirming” until webhook-confirmed entitlement/history
+appears. Tips, subscriptions, and premium access must never change vote, reputation,
+verification, KOL-support, or organic trending displays.
+
+### Verification, moderation, and notification completeness
+
+| Feature | Endpoint | Request/Auth | Frontend behavior |
+| --- | --- | --- | --- |
+| Proof upload | `POST /api/claims/attachments/upload-url` | File metadata; required | Upload via signed URL and submit only the returned reference in the claim. |
+| Public verification badge | `GET /api/claims/{claimId}/public-status` | Public | Render only public status/provenance; never reviewer notes or evidence. |
+| Reviewed claim audit | `GET /api/claims/reviewed?status=&reviewerId=&limit=&offset=` | Moderator | Power approval history with filters. |
+| Appeal rejection | `POST /api/claims/{claimId}/appeal` | `{ reason, proofFields, attachments }`; owner | Allow one appeal as specified by the backend and show its returned status. |
+| Notification inbox | `GET /api/notifications/me?unreadOnly=&limit=&offset=` | Required | Replace new-client use of the user-ID inbox route. |
+| Read preferences | `GET /api/notifications/me/preferences` | Required | Initialize per-event/channel and digest controls. |
+| Save preferences | `PUT /api/notifications/me/preferences` | Allow-listed settings; required | Persist and reconcile server-normalized values. |
+| Mark read | `PUT /api/notifications/{notificationId}/read` | Owner | Update unread count optimistically with rollback. |
+| Mark all read | `PUT /api/notifications/read-all` | Required | Clear the current user's unread inbox state. |
+
+Notifications should cover followed-project launches, KOL support, new posts,
+followers, vote milestones, subscriptions, and verification decisions. Batch noisy
+vote activity and honor channel opt-outs immediately.
+
 ## Documented Backend Gaps and Frontend Constraints
 
 Several features in the product vision do not yet have a complete REST contract.
 Keep them behind feature flags, implement only local/non-authoritative prototypes,
 or agree new backend endpoints before presenting them as persisted features:
 
-- **Saved tokens, watchlists, and claim drafts:** no create/read/delete endpoints
-  are documented. Do not represent browser storage as cross-device server data.
-- **Dedicated personalized token recommendations:** only the authenticated social
-  activity feed is documented; there is no recommendation endpoint.
-- **Creator token list:** token search has no documented `creatorId` filter.
-- **Claim attachments:** references are supported, but upload/signing/storage APIs
-  are absent.
-- **Notification read state:** no mark-read, unread count, delete, or preferences
-  retrieval endpoint is specified.
+- **Claim drafts:** no create/read/delete draft endpoints are documented. Do not
+  represent browser storage as cross-device server data.
 - **Pagination metadata:** list endpoints specify arrays and some `limit`/`offset`
   parameters but no totals, cursors, or standard response envelope.
-- **Like ownership/unlike:** two services define likes, and neither documents
-  unlike/idempotency/current-user-liked semantics.
+- **Unlike/current-user-liked:** Social Service is authoritative, but explicit
+  unlike and viewer-like-state semantics remain undocumented.
 - **Comments:** creation and engagement retrieval exist, but edit/delete/report and
   explicit comment pagination are not documented.
 - **Token lifecycle:** update exists, but token delete/deactivate and ownership
   authorization details are not exposed as frontend contracts.
-- **Payment catalog/cart/bundles:** checkout accepts one `tokenId` and amount; no
-  cart, bundle, pricing/catalog, refund, or cancellation endpoint is documented.
-- **Claim approval history for moderators:** pending and per-user claim lists exist,
-  but no global reviewed/audit-history route is documented.
+- **Token cart/bundles and refunds:** creator monetization and single-token checkout are defined, but multi-item carts, bundles, and refunds still require contracts.
 
 These are contract gaps, not invitations to guess route names or payloads. Record
 any agreed backend additions here before wiring them into the SPA.
@@ -394,7 +485,7 @@ any agreed backend additions here before wiring them into the SPA.
 
 - Make every screen feel like a meme token clubhouse.
 - Prioritize discovery, social context, and token identity.
-- Keep public browsing simple; make auth optional until users want to save, submit, or purchase.
+- Keep public browsing simple; make auth optional until users want to follow, vote, submit, publish, or purchase.
 - Ensure the app is polished, mobile-friendly, and strongly branded around meme token culture.
 
 ## Summary

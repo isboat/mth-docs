@@ -169,3 +169,59 @@ Base URL: `/api/tokens`
 4. Claim approved: Claim Service updates token status via API.
 
 This spec enables an AI agent to build the Token Service with ASP.NET Core and MongoDB.
+## Mission-Aligned Project Discovery Contract
+
+The service must present every meme token as a community home, not only as a market-data record. Listings must be inexpensive and quick to create while still exposing provenance and moderation state.
+
+### Token Model Additions
+
+Add these fields to the Token document and public DTOs:
+
+```json
+{
+  "logoUrl": "string",
+  "bannerUrl": "string",
+  "websiteUrl": "string",
+  "socialLinks": [{ "platform": "string", "url": "string" }],
+  "network": "string",
+  "launchStatus": "Draft|Published|Suspended",
+  "publishedAt": "DateTime",
+  "community": {
+    "followersCount": "number",
+    "hotVotes": "number",
+    "notVotes": "number",
+    "sentimentScore": "number",
+    "supportersCount": "number"
+  }
+}
+```
+
+`network` is the normalized chain/ecosystem used by filters (for example, Solana). URLs must be validated as HTTPS, media must be served from approved storage/CDN origins, and contract addresses must be unique per network. Drafts are visible only to their owners and moderators; public discovery returns `Published` records only. Preserve `publishedAt` as the authoritative launch/listing timestamp.
+
+### Additional Endpoints
+
+1. **POST /api/tokens/media/upload-url**
+   - Create a short-lived signed upload for a logo or banner.
+   - Body: `{ "fileName": "string", "contentType": "image/png", "assetType": "Logo|Banner" }`.
+   - Response: `{ "uploadUrl": "string", "assetUrl": "string", "expiresAt": "DateTime" }`.
+   - Auth: Required (Creator/Developer). Validate content type and size again when finalizing the token.
+
+2. **POST /api/tokens/{tokenId}/publish**
+   - Publish a validated draft and permanently set `publishedAt` on first publication.
+   - Auth: Required (owner or Moderator).
+
+3. **GET /api/tokens/by-creator/{userId}**
+   - Return a creator/developer's published projects.
+   - Query: `limit`, `offset`.
+   - Auth: Optional.
+
+4. **GET /api/tokens/networks**
+   - Return supported networks and counts for discovery filters.
+   - Auth: Optional.
+
+5. **GET /api/tokens/{tokenId}/sentiment**
+   - Return aggregate hot/not-hot votes, sentiment score, and time buckets used for transparent hype charts.
+   - Query: `window=24h|7d|30d|all`.
+   - Auth: Optional.
+
+Existing list and feed endpoints must accept `network` and `creatorId` filters in addition to their documented parameters. Trending calculations must use explainable, abuse-resistant inputs (unique votes, follows, verified KOL support, and recency) rather than payment. Sponsored placement must be labelled and must not alter the organic score.

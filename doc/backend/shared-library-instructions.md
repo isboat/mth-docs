@@ -680,3 +680,10 @@ public class UserController : ControllerBase
 - **Scalability**: Easy to add new shared components.
 
 This spec enables an AI agent to generate the complete shared library.
+## Mission-Aligned Shared Contracts
+
+All services must use consistent vocabulary for the community product. Add shared enums for `AccountType` (`Fan`, `KOL`, `Developer`, `Moderator`), `FollowTargetType` (`User`, `Token`, `Network`), `VoteValue` (`Hot`, `NotHot`), `ContentAccess` (`Public`, `Subscribers`), and `PaymentPurpose`. During migration, accept legacy role strings at the authentication boundary but emit only the new values in new DTOs/JWTs.
+
+Add versioned event contracts for `TokenPublishedEvent`, `FollowChangedEvent`, `KolSupportChangedEvent`, `TokenVoteChangedEvent`, `PostPublishedEvent`, `SocialChannelVerifiedEvent`, and `PaymentConfirmedEvent`. Every event must include `EventId`, `EventType`, `SchemaVersion`, `OccurredAt`, `CorrelationId`, and the minimum resource identifiers needed by consumers. Do not put post bodies, wallet proofs, email addresses, payout data, or private claim evidence on the service bus.
+
+Consumers must be idempotent by `EventId`; producers must use an outbox or equivalent durable publish pattern. Aggregate counts in Token and User services are projections of authoritative Social data and may be eventually consistent. Shared public DTOs must distinguish public profile/project data from private account, proof, moderation, and payment data.
