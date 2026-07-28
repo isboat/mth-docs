@@ -49,7 +49,8 @@ Use:
 
 ### Authenticated experience
 - Authenticated users should have access to:
-  - a dashboard with saved tokens, watchlists, and claim status
+  - a dashboard with claim status, activity, notifications, and purchase history
+  - saved tokens and watchlists once corresponding backend contracts are added
   - token claim submission and status tracking
   - creator/collector profile editing and social verification
   - in-app notifications and personalized recommendations
@@ -103,15 +104,17 @@ Use:
    - Receive a backend-issued JWT.
    - Store the JWT in memory or secure storage and attach it to authenticated API requests.
 5. Use a fast onboarding flow that supports email or wallet-linked registration if available.
-6. Persist user preferences, saved tokens, and claim drafts in authenticated state.
+6. Persist user profile preferences through the User Service. Keep saved tokens,
+   watchlists, and claim drafts local or feature-flagged until backend contracts are
+   added; do not present them as cross-device data.
 
 ## Payment Integration
 
 1. Install `@heliofi/checkout-react` and configure merchant checkout options.
 2. Use checkout components for:
    - purchasing featured meme tokens
-   - adding token drops to a cart-like experience
-   - supporting single-item and bundle checkout flows
+   - the documented single-token checkout flow
+   - cart-like and bundle flows only after the backend exposes matching contracts
 3. Keep payment flow visually consistent with the rest of the app using Tailwind styling.
 4. Show clear token purchase receipts and update the user dashboard after a successful checkout.
 
@@ -133,6 +136,244 @@ Use:
 - Keep auth logic isolated in an `auth/` module using `privy-io/react-auth` hooks.
 - Store style tokens and theme values in Tailwind config for brand consistency.
 - Use TypeScript interfaces for token metadata, user profiles, claim records, and checkout items.
+
+## Backend API Blueprint
+
+The frontend must treat the API Gateway as its single backend origin (for example,
+`VITE_API_BASE_URL`). All routes below are relative to that origin. Do not call the
+MongoDB databases, Azure Service Bus, blockchain providers, Privy verification API,
+or the Helio confirmation webhook directly from browser code.
+
+### Shared API client and authentication rules
+
+- Create one typed API client per backend domain: `users`, `tokens`, `claims`,
+  `social`, `notifications`, and `payments`.
+- Public/optional-auth requests may be sent without a token. If a backend JWT is
+  available, include `Authorization: Bearer <jwtToken>` so an optional-auth endpoint
+  can return the appropriate private view.
+- For every required-auth request, attach the backend JWT returned by
+  `POST /api/users/auth/exchange`; a Privy token is only an input to that exchange
+  and must not be used as the bearer token for the other services.
+- Treat `401 Unauthorized` as an expired or invalid session: clear the backend JWT,
+  attempt a fresh Privy token exchange when possible, or prompt the user to sign in.
+  Treat `403 Forbidden` as an authenticated user lacking the required role and show
+  an access-denied state rather than a login prompt.
+- Derive the current `userId` and role from the exchange response/current-user
+  state. Never let a user edit a path/body `userId` in the UI to act as another user.
+- Centralize loading, empty, retry, validation, not-found, and server-error states.
+  The backend documents do not define a common error envelope, so the client should
+  tolerate both structured JSON errors and an empty/non-JSON error response.
+- Debounce searches, encode all path/query values, cancel stale requests, and use
+  `limit`/`offset` where supported. Invalidate related cached queries after writes.
+
+### Authentication and account lifecycle
+
+| Feature | Endpoint | Request | Auth | Frontend behavior |
+| --- | --- | --- | --- | --- |
+| Exchange Privy session | `POST /api/users/auth/exchange` | `{ privyToken }` | Public; Privy token is verified by the service | Call immediately after Privy login. Store returned `{ jwtToken, user }` in the auth layer and bootstrap protected queries. |
+| Load a profile/current account | `GET /api/users/{userId}` | Path: `userId` | Optional for public fields; required for private fields | Use the exchanged user's ID for account settings and any profile ID for public pages. Do not assume private fields are present to anonymous viewers. |
+| Create a user profile | `POST /api/users` | `{ userId, username, email, walletAddress }` | Required | Only call if the exchange/onboarding contract indicates profile creation is still needed; token exchange normally creates a missing user. |
+| Edit profile/preferences | `PUT /api/users/{userId}` | Updated `profile` and/or `preferences` fields | User or admin | Power profile editing, bio/avatar/social links, theme, and user-level preferences. Refresh the profile after success. |
+| Verify wallet | `POST /api/users/{userId}/verify-wallet` | Signature or proof payload | Required | Obtain a wallet signature, submit it, and display returned verification status. Never send a private key. |
+| Deactivate account | `DELETE /api/users/{userId}` | Path: current `userId` | User or admin | Require destructive-action confirmation, then clear local auth/user data after success. |
+| Find users | `GET /api/users/search?query={query}&limit={limit}` | Query text and result limit | Optional | Use for public creator/collector search and people pickers. |
+| Assign a role | `PUT /api/users/{userId}/role` | `{ role }` | Admin/Moderator | Moderator-only role-management UI. Refresh the affected profile and permission state. |
+
+The user document contains `userId`, `username`, optional `email` and
+`walletAddress`, `role`, nested `profile` (`bio`, `avatarUrl`, `socialLinks`,
+`reputationScore`, `badges`), nested `preferences`, timestamps, and `isVerified`.
+Use the backend role values exactly: `Anonymous`, `Authenticated`, `Creator`,
+`Collector`, and `Moderator`.
+
+### Discovery, token pages, and creator publishing
+
+| Feature | Endpoint | Request | Auth | Frontend behavior |
+| --- | --- | --- | --- | --- |
+| Browse/search/filter tokens | `GET /api/tokens` | `search`, `chain`, `category`, `status`, `sortBy=popularity\|createdAt`, `limit`, `offset` | Optional | Drive Discover controls and URL search params. Append/replace results using `limit` and `offset`. |
+| Curated feeds | `GET /api/tokens/feeds/{type}?limit={limit}` | `type`: `trending`, `unclaimed`, `featured`, or `new` | Optional | Use for home-page rails and dedicated feed views. Reject unsupported feed types client-side. |
+| Token details | `GET /api/tokens/{tokenId}` | Path: `tokenId` | Optional | Render metadata, chain/address, creator, claim status, on-chain metrics, and token-service social proof. |
+| Token analytics | `GET /api/tokens/analytics/{tokenId}` | Path: `tokenId` | Optional | Load the analytics panel separately so the rest of the token page can render first. |
+| Publish token | `POST /api/tokens` | Token data | Creator | Validate required metadata and contract information; navigate to the created token on success. |
+| Edit token | `PUT /api/tokens/{tokenId}` | Updated token fields | Creator or Admin | Show only to permitted owners/roles and refresh detail/feed caches after success. |
+| Like through Token Service | `POST /api/tokens/{tokenId}/like` | Path: `tokenId` | Required | Use only if the deployed backend design makes Token Service the authoritative like writer; update count from the response. |
+
+Token UI types should cover `tokenId`, `name`, `symbol`, `description`, `chain`,
+`contractAddress`, `category`, `creatorId`, `status` (`Unclaimed`, `Claimed`, or
+`Featured`), nested `metadata`, nested `socialProof`, timestamps, and `isActive`.
+Token list responses are described as arrays, not as a `{ data, total }` envelope;
+until the backend adds a total count, consider a page complete when fewer than
+`limit` items are returned.
+
+### Profiles, follows, activity, leaderboards, and engagement
+
+| Feature | Endpoint | Request | Auth | Frontend behavior |
+| --- | --- | --- | --- | --- |
+| Follow a profile | `POST /api/social/follow` | `{ followingId }` | Required | Use current JWT identity as follower; refresh follower/following lists. |
+| Unfollow a profile | `POST /api/social/unfollow` | `{ followingId }` | Required | Confirm optimistic state against the response and invalidate social counts. |
+| Profile followers | `GET /api/social/followers/{userId}?limit={limit}&offset={offset}` | Profile ID and pagination | Optional | Show a paginated followers tab. |
+| Profile following | `GET /api/social/following/{userId}?limit={limit}&offset={offset}` | Profile ID and pagination | Optional | Show a paginated following tab. |
+| Personalized dashboard feed | `GET /api/social/feed/{userId}?limit={limit}&offset={offset}` | Current user ID and pagination | Required | Use as the authenticated activity/recommendation feed. |
+| Public activity history | `GET /api/social/activities/{userId}?limit={limit}&offset={offset}` | Profile ID and pagination | Optional | Show activities such as claims, publishing, and follows. |
+| Create an activity | `POST /api/social/activities` | Activity data | Internal only | Never expose as a browser action; backend services create activities. |
+| Creator leaderboard | `GET /api/social/leaderboard/creators?limit={limit}` | Result limit | Optional | Render top creators and link entries to user profiles. |
+| Collector leaderboard | `GET /api/social/leaderboard/collectors?limit={limit}` | Result limit | Optional | Render top collectors and link entries to user profiles. |
+| Reputation/badges | `GET /api/social/reputation/{userId}` | Path: `userId` | Optional | Render score, badges, approved claims, tokens published, and follower count. |
+| Like through Social Service | `POST /api/social/tokens/{tokenId}/like` | Path: `tokenId` | Required | Use when Social Service is the authoritative engagement writer. |
+| Comment on token | `POST /api/social/tokens/{tokenId}/comment` | `{ content }` | Required | Validate non-empty content, then refresh engagement. |
+| Token engagement | `GET /api/social/tokens/{tokenId}/engagement` | Path: `tokenId` | Optional | Load likes and comments for community chatter on Token Details. |
+
+Both Token Service and Social Service document a token-like endpoint. The frontend
+must select **one** authoritative mutation with the backend team/configuration and
+must not call both for a single click, or likes may be duplicated. Prefer Social
+Service when the UI also uses its comments/engagement model; use Token Service only
+when its `socialProof` is authoritative. Likewise, do not merge the two returned
+counts without a defined backend reconciliation rule.
+
+### Claims and moderation
+
+| Feature | Endpoint | Request | Auth | Frontend behavior |
+| --- | --- | --- | --- | --- |
+| Submit claim | `POST /api/claims` | Claim data including `tokenId`, `type`, `description`, `attachments`, and `proofFields` | Required | Use current JWT identity rather than a user-editable claimant ID. Disable repeat submission while pending. |
+| Claim history/status | `GET /api/claims/{userId}` | Current user ID | Required | Populate dashboard history and status tracking. |
+| Moderator queue | `GET /api/claims/pending` | None | Moderator | Render pending claims and reviewer controls; deny access for other roles. |
+| Review claim | `PUT /api/claims/{claimId}/review` | `{ status: "Approved"\|"Rejected", notes }` | Moderator | Require confirmation, remove reviewed item from the pending cache, and retain an audit-friendly result state. |
+
+Claim records contain `claimId`, `userId`, `tokenId`, `type`, `description`,
+`attachments`, `proofFields.socialLinks`, `proofFields.walletTx`, `status`
+(`Pending`, `Approved`, or `Rejected`), reviewer fields, and timestamps. The backend
+accepts attachment URLs/file references but documents no upload endpoint; therefore
+the UI may only submit references produced by a separately agreed storage/upload
+flow, not raw browser files to an undocumented API.
+
+### Notifications
+
+| Feature | Endpoint | Request | Auth | Frontend behavior |
+| --- | --- | --- | --- | --- |
+| Notification center | `GET /api/notifications/{userId}` | Current user ID | Required | Fetch after authentication and on opening the notification panel; show type, message, delivery status, and time. |
+| Notification preferences | `PUT /api/notifications/{userId}/preferences` | `{ emailEnabled, pushEnabled, inAppEnabled }` | Required | Save channel toggles and reconcile the form with the returned/saved state. |
+| Send notification | `POST /api/notifications/send` | Notification data | Internal only | Do not call from the browser; claim/social/user events trigger server-side delivery. |
+
+Notifications have `notificationId`, `userId`, `type` (`ClaimApproval`,
+`NewToken`, or `Follower`), `message`, `channels`, `status`, and delivery timestamps.
+The backend does not document mark-read, unread-count, delete, or preference-read
+endpoints. The frontend must not imply durable read state unless those contracts are
+added; local read state is device-specific only.
+
+### Checkout, confirmation, receipts, and purchase history
+
+| Feature | Endpoint | Request | Auth | Frontend behavior |
+| --- | --- | --- | --- | --- |
+| Start checkout | `POST /api/payments/checkout` | `{ userId, tokenId, amount }` | Required | Request a backend checkout URL/session, then initialize or redirect the Helio checkout UI with that server response. Amount must come from trusted token/offer data, not arbitrary user input. |
+| Confirm Helio payment | `POST /api/payments/confirm` | Helio webhook payload | Helio webhook; signature-validated server-side | Never call from the browser and never mark a purchase complete only from a client callback. Helio calls this route. |
+| Purchase history/receipts | `GET /api/payments/{userId}/history` | Current user ID | Required | Poll/refetch after checkout completion and show pending/completed/failed payments and receipt links. |
+
+Payment records contain `paymentId`, `userId`, `tokenId`, `amount`, `currency`,
+`status` (`Pending`, `Completed`, or `Failed`), `helioTransactionId`, `receiptUrl`,
+and timestamps. The frontend success screen should distinguish “checkout returned”
+from server-confirmed `Completed`; only the history endpoint/webhook-backed state is
+authoritative.
+
+## Feature and Page Request Plans
+
+Use these request sequences as the implementation blueprint. Independent reads may
+run in parallel, but dependent requests must wait for their IDs/auth state.
+
+### Home / Discover
+
+1. Fetch the main rail with `GET /api/tokens/feeds/trending?limit=...`.
+2. Fetch featured and new rails with `GET /api/tokens/feeds/featured` and
+   `GET /api/tokens/feeds/new`.
+3. For advanced search/filter/sort, call `GET /api/tokens` with URL-backed query
+   parameters instead of filtering an incomplete page in memory.
+4. Optionally load creator/collector leaderboards from the two social leaderboard
+   endpoints. Anonymous users can use every request in this plan.
+
+### Token details
+
+1. Load `GET /api/tokens/{tokenId}` as the blocking page request.
+2. In parallel, load `GET /api/tokens/analytics/{tokenId}` and
+   `GET /api/social/tokens/{tokenId}/engagement` for analytics and chatter.
+3. If the creator card is shown, use the token's `creatorId` with
+   `GET /api/users/{creatorId}` and `GET /api/social/reputation/{creatorId}`.
+4. Require login for like/comment/claim/checkout actions. After a like or comment,
+   invalidate engagement and whichever token detail/feed cache owns the like count.
+
+### Public profile
+
+1. Load `GET /api/users/{userId}` and `GET /api/social/reputation/{userId}`.
+2. Load the first pages of followers, following, and activities as their tabs open.
+3. Use `POST /api/social/follow` or `/unfollow` for the authenticated viewer.
+4. To display a creator's published tokens, query `GET /api/tokens` only if the
+   backend supports an agreed creator filter. The currently documented token query
+   does **not** include `creatorId`, so this section cannot otherwise be complete.
+
+### Authenticated dashboard
+
+1. After exchange, load the current user profile.
+2. In parallel, call `GET /api/social/feed/{userId}`,
+   `GET /api/claims/{userId}`, `GET /api/notifications/{userId}`, and
+   `GET /api/payments/{userId}/history`.
+3. Lazy-load followers/following/reputation when their widgets become visible.
+4. Refetch the relevant query after any claim, social, preference, or payment write.
+
+### Claim submission and tracking
+
+1. Select a token from `GET /api/tokens` or start from Token Details.
+2. Submit the validated claim with `POST /api/claims`.
+3. Navigate to the dashboard claim history backed by
+   `GET /api/claims/{userId}` and highlight the returned/new claim.
+4. Notification delivery after approval is event-driven; users see it through
+   `GET /api/notifications/{userId}`. Do not send the notification from the client.
+
+### Moderator queue
+
+1. Gate the route using the exchanged user's role, then let the backend enforce it.
+2. Fetch `GET /api/claims/pending`.
+3. Enrich rows only as needed with `GET /api/users/{userId}` and
+   `GET /api/tokens/{tokenId}`; batch/deduplicate repeated IDs in the query cache.
+4. Submit decisions through `PUT /api/claims/{claimId}/review`.
+5. Role administration, if part of the moderator UI, uses
+   `PUT /api/users/{userId}/role` separately from claim review.
+
+### Checkout / purchase
+
+1. Require a valid backend JWT and trusted token/offer amount.
+2. Call `POST /api/payments/checkout`, then pass the returned session/URL to Helio.
+3. Treat the Helio client completion callback as a reason to show “confirming” and
+   refetch `GET /api/payments/{userId}/history`, not as proof of payment.
+4. Display the server-confirmed status and `receiptUrl`; provide retry/support UI for
+   `Failed` and a pending state for delayed webhook processing.
+
+## Documented Backend Gaps and Frontend Constraints
+
+Several features in the product vision do not yet have a complete REST contract.
+Keep them behind feature flags, implement only local/non-authoritative prototypes,
+or agree new backend endpoints before presenting them as persisted features:
+
+- **Saved tokens, watchlists, and claim drafts:** no create/read/delete endpoints
+  are documented. Do not represent browser storage as cross-device server data.
+- **Dedicated personalized token recommendations:** only the authenticated social
+  activity feed is documented; there is no recommendation endpoint.
+- **Creator token list:** token search has no documented `creatorId` filter.
+- **Claim attachments:** references are supported, but upload/signing/storage APIs
+  are absent.
+- **Notification read state:** no mark-read, unread count, delete, or preferences
+  retrieval endpoint is specified.
+- **Pagination metadata:** list endpoints specify arrays and some `limit`/`offset`
+  parameters but no totals, cursors, or standard response envelope.
+- **Like ownership/unlike:** two services define likes, and neither documents
+  unlike/idempotency/current-user-liked semantics.
+- **Comments:** creation and engagement retrieval exist, but edit/delete/report and
+  explicit comment pagination are not documented.
+- **Token lifecycle:** update exists, but token delete/deactivate and ownership
+  authorization details are not exposed as frontend contracts.
+- **Payment catalog/cart/bundles:** checkout accepts one `tokenId` and amount; no
+  cart, bundle, pricing/catalog, refund, or cancellation endpoint is documented.
+- **Claim approval history for moderators:** pending and per-user claim lists exist,
+  but no global reviewed/audit-history route is documented.
+
+These are contract gaps, not invitations to guess route names or payloads. Record
+any agreed backend additions here before wiring them into the SPA.
 
 ## Development Setup
 
