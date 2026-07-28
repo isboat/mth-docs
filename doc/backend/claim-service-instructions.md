@@ -76,9 +76,9 @@ Base URL: `/api/claims`
 
 ## Integration with Other Services
 
-- **User Service**: Role checks.
-- **Token Service**: Update claim status.
-- **Notification Service**: Publishes `ClaimApprovedEvent` from the shared library on approvals.
+- **User Service**: Validate claimant identity and moderation capabilities through a service-authenticated API.
+- **Token Service**: Validate the project synchronously; consume approval events to update its own claim-status projection.
+- **User, Token, and Notification Services**: Consume the `ClaimApproved` integration event. Claim Service never writes their data or invokes notification delivery directly.
 
 ## Implementation Guidance
 
@@ -89,7 +89,7 @@ Base URL: `/api/claims`
 4. Add shared services, JWT authentication, and messaging:
    - `services.AddSharedServices(configuration);`
    - `services.AddJwtAuthentication(configuration);`
-   - `services.AddMongoDb(connectionString, "MemeTokenHubDB");`
+   - `services.AddMongoDb(connectionString, "MemeTokenHubClaims");`
    - `services.AddServiceBusMessaging(configuration);`
    - `app.UseAuthentication();`
    - `app.UseAuthorization();`
@@ -134,8 +134,9 @@ var claimApprovedEvent = new ClaimApprovedEvent
 };
 
 await _claimEventPublisher.PublishClaimApprovedEventAsync(claimApprovedEvent);
-```/api/claims/{id}/review.
-3. On approval: Emit event to Notification Service.
+```
+
+The review route is `PUT /api/claims/{claimId}/review`. On approval, commit the claim transition and its `ClaimApproved` outbox record atomically; the outbox publisher then delivers the event for all interested consumers.
 
 This spec enables an AI agent to build the Claim Service.
 ## Mission-Aligned Verification and Project Claims

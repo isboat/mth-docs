@@ -90,7 +90,7 @@ Base URL: `/api/notifications`
 4. Add shared services, JWT authentication, and messaging:
    - `services.AddSharedServices(configuration);`
    - `services.AddJwtAuthentication(configuration);`
-   - `services.AddMongoDb(connectionString, "MemeTokenHubDB");`
+   - `services.AddMongoDb(connectionString, "MemeTokenHubNotifications");`
    - `services.AddServiceBusMessaging(configuration);`
    - `app.UseAuthentication();`
    - `app.UseAuthorization();`
@@ -101,7 +101,8 @@ Base URL: `/api/notifications`
 - `NotificationService`
 - `ClaimApprovedEventHandler`: Handles `ClaimApprovedEvent` from shared library
 - `UserUpdatedEventHandler`: Handles `UserUpdatedEvent` from shared library
-- `EventListenerService`: Bootstraps Azure Service Bus listeners for shared event contractsory<Notification>`
+- `EventListenerService`: Bootstraps Azure Service Bus processors for shared event contracts.
+- `NotificationRepository : BaseRepository<Notification>`
 - `EventHandler` for Azure Service Bus.
 
 ### Security
@@ -113,8 +114,11 @@ Base URL: `/api/notifications`
 
 ### Deployment
 - Publish to Azure App Service.
-publishes `ClaimApprovedEvent` to Azure Service Bus.
-2. Notification Service's `ClaimApprovedEventHandler` processes the event.
+
+## Example Workflow
+
+1. Claim Service publishes `ClaimApproved` to Azure Service Bus through its outbox.
+2. Notification Service's claim-approved handler processes the event idempotently.
 3. Handler retrieves user preferences from MongoDB.
 4. Notification sent via Email/SMS based on preferences.
 

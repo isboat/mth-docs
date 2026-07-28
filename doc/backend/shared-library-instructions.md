@@ -650,7 +650,9 @@ Each service references the shared library and uses its components:
 // Startup in a protected service (Startup.cs or Program.cs)
 services.AddSharedServices(configuration);
 services.AddJwtAuthentication(configuration);
-services.AddMongoDb(connectionString, "MemeTokenHubDB");
+// Supply the owning service's database name, for example MemeTokenHubTokens.
+// Never reuse one logical database across bounded contexts.
+services.AddMongoDb(connectionString, serviceOwnedDatabaseName);
 
 app.UseAuthentication();
 app.UseAuthorization();

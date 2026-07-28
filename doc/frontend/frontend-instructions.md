@@ -207,7 +207,6 @@ Use the mission-aligned account types `Fan`, `KOL`, `Developer`, and `Moderator`
 | Token analytics | `GET /api/tokens/analytics/{tokenId}` | Path: `tokenId` | Optional | Load the analytics panel separately so the rest of the token page can render first. |
 | Publish token | `POST /api/tokens` | Token data | Creator | Validate required metadata and contract information; navigate to the created token on success. |
 | Edit token | `PUT /api/tokens/{tokenId}` | Updated token fields | Creator or Admin | Show only to permitted owners/roles and refresh detail/feed caches after success. |
-| Like through Token Service | `POST /api/tokens/{tokenId}/like` | Path: `tokenId` | Required | Use only if the deployed backend design makes Token Service the authoritative like writer; update count from the response. |
 
 Token UI types should cover `tokenId`, `name`, `symbol`, `description`, `chain`,
 `contractAddress`, `category`, `creatorId`, `status` (`Unclaimed`, `Claimed`, or
@@ -230,14 +229,14 @@ until the backend adds a total count, consider a page complete when fewer than
 | Creator leaderboard | `GET /api/social/leaderboard/creators?limit={limit}` | Result limit | Optional | Render top creators and link entries to user profiles. |
 | Collector leaderboard | `GET /api/social/leaderboard/collectors?limit={limit}` | Result limit | Optional | Render top collectors and link entries to user profiles. |
 | Reputation/badges | `GET /api/social/reputation/{userId}` | Path: `userId` | Optional | Render score, badges, approved claims, tokens published, and follower count. |
-| Like through Social Service | `POST /api/social/tokens/{tokenId}/like` | Path: `tokenId` | Required | Use when Social Service is the authoritative engagement writer. |
+| Like token | `POST /api/social/tokens/{tokenId}/like` | Path: `tokenId` | Required | Social Service is the sole engagement writer; refresh its engagement response and allow Token projections to converge asynchronously. |
 | Comment on token | `POST /api/social/tokens/{tokenId}/comment` | `{ content }` | Required | Validate non-empty content, then refresh engagement. |
 | Token engagement | `GET /api/social/tokens/{tokenId}/engagement` | Path: `tokenId` | Optional | Load likes and comments for community chatter on Token Details. |
 
-Both Token Service and Social Service historically document a token-like endpoint.
-Mission-aligned clients must use Social Service as the authoritative engagement
-writer and must not call both for a single click. Token Service `socialProof` is an
-eventually consistent projection; do not add its count to the Social response.
+Social Service is the only documented token-like mutation authority.
+Mission-aligned clients must use it for every like action. Token Service
+`socialProof` is an eventually consistent read projection; do not add its count to
+the Social response.
 
 ### Claims and moderation
 

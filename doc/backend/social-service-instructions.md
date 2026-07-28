@@ -176,7 +176,7 @@ Base URL: `/api/social`
 4. Add shared services, JWT authentication, and messaging:
    - `services.AddSharedServices(configuration);`
    - `services.AddJwtAuthentication(configuration);`
-   - `services.AddMongoDb(connectionString, "MemeTokenHubDB");`
+   - `services.AddMongoDb(connectionString, "MemeTokenHubSocial");`
    - `services.AddServiceBusMessaging(configuration);`
    - `app.UseAuthentication();`
    - `app.UseAuthorization();`

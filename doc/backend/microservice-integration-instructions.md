@@ -77,6 +77,8 @@ Every event uses the shared envelope:
 }
 ```
 
+The envelope `eventType` values in the routing table are the stable wire names. Language-specific contract classes may use an `Event` suffix (for example, `ClaimApprovedEvent`), but serialization must still emit `eventType: "ClaimApproved"`; consumers route on the wire name and `schemaVersion`, not a CLR type name.
+
 | Producer | Event | Required consumers and outcome |
 | --- | --- | --- |
 | User | `UserUpdated`, `SocialChannelVerified` | Social refreshes public identity projection; Notification updates delivery identity/preferences as applicable |

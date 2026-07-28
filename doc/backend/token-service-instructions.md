@@ -101,13 +101,7 @@ Base URL: `/api/tokens`
    - Response: Array of tokens.
    - Auth: Optional.
 
-6. **POST /api/tokens/{tokenId}/like**
-   - Description: Like a token.
-   - Params: tokenId (path).
-   - Response: Updated like count.
-   - Auth: Required.
-
-7. **GET /api/tokens/analytics/{tokenId}**
+6. **GET /api/tokens/analytics/{tokenId}**
    - Description: Get token analytics.
    - Params: tokenId (path).
    - Response: Analytics data.
@@ -122,31 +116,31 @@ Base URL: `/api/tokens`
 ## Integration with Other Services
 
 - **API Gateway**: Routes public requests.
-- **Claim Service**: Updates claim status on tokens; publishes `ClaimApprovedEvent` from shared library.
-- **User Service**: Links creator profiles; listens for `UserUpdatedEvent` from shared library.
-- **Social Service**: Pulls social proof data.
+- **Claim Service**: Publishes `ClaimApproved`; Token consumes it to update its local verification projection.
+- **User Service**: Publishes `UserUpdated`; Token stores only the public creator projection it needs.
+- **Social Service**: Owns likes, follows, votes, and support and publishes events that update Token's local aggregates.
 - **External APIs**: Fetch on-chain data periodically or on-demand.
 
 ## Implementation Guidance
 
 ### ASP.NET Core Setup
 1. Create Web API project: `dotnet new webapi -n TokenService`.
-2. Add packages: `MongoDB.Driver`, `HttpClient` for external APIs, `Azure.Messaging.ServiceBus` (optional).
+2. Add packages: `MongoDB.Driver`, `HttpClient` for external APIs, `Azure.Messaging.ServiceBus`.
 3. Configure MongoDB in `appsettings.json`.
-4. Add shared services, JWT authentication, and optional messaging:
+4. Add shared services, JWT authentication, and messaging:
    - `services.AddSharedServices(configuration);`
    - `services.AddJwtAuthentication(configuration);`
-   - `services.AddMongoDb(connectionString, "MemeTokenHubDB");`
-   - `services.AddServiceBusMessaging(configuration);` (optional)
+   - `services.AddMongoDb(connectionString, "MemeTokenHubTokens");`
+   - `services.AddServiceBusMessaging(configuration);`
    - `app.UseAuthentication();`
    - `app.UseAuthorization();`
-5. Implement controllers, services, repositories, and optional event handlers.
+5. Implement controllers, services, repositories, the transactional outbox, and projection event handlers.
 
 ### Key Classes
 - `TokenController`: API endpoints.
 - `TokenService`: Business logic (feeds, search).
 - `TokenRepository`: MongoDB interactions.
-- `TokenEventHandler` (optional): Handles events from shared library (e.g., `ClaimApprovedEvent`).
+- `TokenProjectionEventHandlers`: Idempotently handle `ClaimApproved`, `FollowChanged`, `KolSupportChanged`, and `TokenVoteChanged`.
 - `ExternalApiService`: For blockchain data.
 
 ### Security

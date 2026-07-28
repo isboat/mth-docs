@@ -67,23 +67,23 @@ Base URL: `/api/payments`
 
 ## Integration with Other Services
 
-- **User Service**: Update purchase history.
-- **Token Service**: Link to purchased tokens.
+- **User, Token, and Social Services**: Validate referenced actors/resources through service-authenticated APIs when checkout requires immediate validation.
+- **Notification Service**: Consumes `PaymentConfirmed`; no service may write Payment collections directly.
 
 ## Implementation Guidance
 
 ### ASP.NET Core Setup
 1. Create Web API project.
-2. Add packages: `MongoDB.Driver`, `Helio SDK or HTTP client`, `Azure.Messaging.ServiceBus` (optional for events).
+2. Add packages: `MongoDB.Driver`, `Helio SDK or HTTP client`, `Azure.Messaging.ServiceBus`.
 3. Configure MongoDB in `appsettings.json`.
-4. Add shared services, JWT authentication, and optional messaging:
+4. Add shared services, JWT authentication, and messaging:
    - `services.AddSharedServices(configuration);`
    - `services.AddJwtAuthentication(configuration);`
-   - `services.AddMongoDb(connectionString, "MemeTokenHubDB");`
-   - `services.AddServiceBusMessaging(configuration);` (optional)
+   - `services.AddMongoDb(connectionString, "MemeTokenHubPayments");`
+   - `services.AddServiceBusMessaging(configuration);`
    - `app.UseAuthentication();`
    - `app.UseAuthorization();`
-5. Implement controllers, services, repositories, and optional event publishers.
+5. Implement controllers, services, repositories, the transactional outbox, and event publishers.
 
 ### Key Classes
 - `PaymentController`
@@ -103,9 +103,9 @@ Base URL: `/api/payments`
 
 ## Example Workflow
 
-1. User initiates purchase: Frontend calls Helio, then POST /api/payments/checkout.
-2. Helio processes: Webhook to POST /api/payments/confirm.
-3. On success: Update User Service.
+1. The frontend calls `POST /api/payments/checkout`; Payment Service creates the provider session and returns its URL.
+2. The frontend redirects to Helio. Helio calls `POST /api/payments/confirm` with a signed webhook.
+3. Payment Service confirms payment and entitlement atomically, records an outbox event, and returns independently of downstream consumers.
 
 This spec enables an AI agent to build the Payment Service.
 ## Mission-Aligned Creator Monetization Contract

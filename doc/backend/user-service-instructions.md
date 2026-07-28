@@ -159,7 +159,7 @@ When a user logs in via Privy on the frontend, a token exchange is needed:
 4. Add shared JWT authentication, shared services, and messaging:
    - `services.AddSharedServices(configuration);`
    - `services.AddJwtAuthentication(configuration);`
-   - `services.AddMongoDb(connectionString, "MemeTokenHubDB");`
+   - `services.AddMongoDb(connectionString, "MemeTokenHubUsers");`
    - `services.AddServiceBusMessaging(configuration);`
    - `app.UseAuthentication();`
    - `app.UseAuthorization();`
@@ -228,9 +228,7 @@ When a user logs in via Privy on the frontend, a token exchange is needed:
    [HttpPost("auth/exchange")]
    public async Task<IActionResult> ExchangeToken([FromBody] ExchangeTokenRequest request)
    {
-     try
-     {
-       // Verify Privy token
+       // Verification failures are mapped to RFC 7807 by exception middleware.
        var privyUser = await _privyService.VerifyTokenAsync(request.PrivyToken);
        
        // Check/create user in MongoDB
@@ -239,15 +237,10 @@ When a user logs in via Privy on the frontend, a token exchange is needed:
        // Issue JWT token
        var jwtToken = _tokenService.GenerateToken(user.UserId, user.Role);
        
-       return Ok(new { 
+       return Ok(new {
          jwtToken = jwtToken, 
          user = new UserDto { UserId = user.UserId, Username = user.Username } 
        });
-     }
-     catch (Exception ex)
-     {
-       return Unauthorized(new { message = ex.Message });
-     }
    }
    ```
 
