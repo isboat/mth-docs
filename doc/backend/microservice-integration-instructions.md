@@ -4,6 +4,8 @@
 
 This document is the implementation contract that makes the User, Token, Social, Claim, Notification, and Payment services operate as one microservice system. Each service owns its data and business rules, communicates through explicit REST or versioned events, and can be deployed, scaled, and recovered independently. Service-specific instructions remain authoritative for domain models and endpoints; this file is authoritative for integration behavior.
 
+Use `service-creation-order.md` for the dependency-driven build sequence and the integration gate that must pass before beginning each subsequent service.
+
 ## Runtime Topology
 
 ```text
