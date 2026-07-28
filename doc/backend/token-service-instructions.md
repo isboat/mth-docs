@@ -225,3 +225,23 @@ Add these fields to the Token document and public DTOs:
    - Auth: Optional.
 
 Existing list and feed endpoints must accept `network` and `creatorId` filters in addition to their documented parameters. Trending calculations must use explainable, abuse-resistant inputs (unique votes, follows, verified KOL support, and recency) rather than payment. Sponsored placement must be labelled and must not alter the organic score.
+
+## Service Build Blueprint
+
+Implement Token Service as the canonical project directory and discovery projection. Apply all platform conventions in `microservice-integration-instructions.md`.
+
+### Components and Dependencies
+
+- Separate draft/write DTOs, public summary/detail DTOs, network DTOs, and aggregate projection models. Never bind MongoDB documents directly in controllers.
+- `MediaUploadService` issues restricted, expiring signed uploads; `ExternalChainClient` validates/fetches contract data; both use timeouts and circuit breakers.
+- Validate project owner through User Service for create/publish. Do not read Users data directly.
+- Publish `TokenPublished` from a transactional outbox. Consume `FollowChanged`, `KolSupportChanged`, `TokenVoteChanged`, and `ClaimApproved` idempotently to update denormalized counts/status.
+- Social remains authoritative for engagement. Token endpoints return cached/projection values and their `updatedAt`, never independently mutate votes/support/follows.
+
+### Implementation Order and Definition of Done
+
+1. Implement schemas, indexes (`network + contractAddress` unique, publication/status/feed indexes), DTO validation, and draft ownership.
+2. Add signed media flow, create/update/publish, detail/list/network/creator routes, then deterministic feed and sentiment queries.
+3. Add outbox and projection consumers with replay/rebuild capability.
+4. Test draft privacy, publish idempotency, URL/media validation, owner authorization, unique contracts, pagination, organic-versus-sponsored ranking, stale/out-of-order events, and external-chain failure.
+5. The service is complete when it can rebuild social aggregates from events and operate without access to Social or User databases.

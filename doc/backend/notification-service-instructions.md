@@ -175,3 +175,23 @@ Notifications help fans track KOLs, projects, and networks without becoming spam
    - Auth: Required.
 
 Prefer these subject-derived `me` routes in new clients; retain user-ID routes as compatibility routes that enforce path ID equals JWT subject. Batch high-volume vote activity into milestones/digests, honor unfollows and opt-outs immediately, and never allow the browser to call `/send`.
+
+## Service Build Blueprint
+
+Implement Notification Service as an event consumer and delivery bounded context. Apply `microservice-integration-instructions.md`; source services must never call notification delivery in their request path.
+
+### Components and Dependencies
+
+- Separate inbox records, preferences, templates, delivery attempts, and consumer checkpoints. Use provider adapters for email/push/SMS.
+- Consume `TokenPublished`, `FollowChanged`, `KolSupportChanged`, `TokenVoteChanged`, `PostPublished`, `ClaimApproved`, `UserUpdated`, and `PaymentConfirmed` with event-ID deduplication.
+- Resolve recipients from local follow/preference projections populated by events or bounded Social/User reads. Do not query other databases.
+- Template selection is keyed by event type/schema version and produces channel-safe content. Batch noisy vote events and suppress delivery immediately after an opt-out.
+- `/send` is service-authenticated only and reserved for operational use cases not represented by integration events.
+
+### Implementation Order and Definition of Done
+
+1. Implement preference/inbox DTOs, ownership policies, indexes, read state, and `/me` routes.
+2. Add event consumers, recipient resolution, templates, delivery queue, provider adapters, retry/dead-letter handling, and status updates.
+3. Add deduplication, digest scheduling, opt-out suppression, provider webhook handling, and retention cleanup.
+4. Test duplicate/out-of-order events, disabled channels, read ownership, provider timeout/failure, poison messages, digest batching, PII-safe logs, and replay.
+5. The service is complete when producer requests succeed even while Notification is unavailable and queued events deliver after recovery.

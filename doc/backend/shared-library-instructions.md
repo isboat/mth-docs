@@ -687,3 +687,21 @@ All services must use consistent vocabulary for the community product. Add share
 Add versioned event contracts for `TokenPublishedEvent`, `FollowChangedEvent`, `KolSupportChangedEvent`, `TokenVoteChangedEvent`, `PostPublishedEvent`, `SocialChannelVerifiedEvent`, and `PaymentConfirmedEvent`. Every event must include `EventId`, `EventType`, `SchemaVersion`, `OccurredAt`, `CorrelationId`, and the minimum resource identifiers needed by consumers. Do not put post bodies, wallet proofs, email addresses, payout data, or private claim evidence on the service bus.
 
 Consumers must be idempotent by `EventId`; producers must use an outbox or equivalent durable publish pattern. Aggregate counts in Token and User services are projections of authoritative Social data and may be eventually consistent. Shared public DTOs must distinguish public profile/project data from private account, proof, moderation, and payment data.
+
+## Shared Library Build Blueprint
+
+The shared library is a small infrastructure/contract package, not a shared business-logic or database package. It implements the common requirements in `microservice-integration-instructions.md` without coupling domain deployments.
+
+### Package Boundaries
+
+Publish independently versioned packages for: API problem details/pagination, JWT and capability policies, event envelopes/contracts, outbox/consumer primitives, correlation/telemetry, MongoDB infrastructure, and test contract fixtures. Services import only required packages. Domain persistence models, repositories, provider clients, and business rules stay in their owning service.
+
+Event changes are additive within a schema version. Breaking changes create a new schema version and consumers support the prior version during rolling deployment. Never remove an enum value until all stored data, JWTs, producers, and consumers are migrated. The library must not force all services to deploy simultaneously.
+
+### Definition of Done
+
+- Unit tests cover JWT validation, capability policies, problem details, envelope serialization, deduplication, outbox claiming, correlation propagation, and sensitive-field redaction.
+- Contract fixtures exist for every event and are verified in producer and consumer builds.
+- Packages use semantic versioning, generate API documentation, and publish a compatibility matrix.
+- Sample service registration includes authentication before authorization, health endpoints, telemetry, MongoDB, outbox worker, Service Bus consumer, and graceful shutdown.
+- The shared library is complete when two services can upgrade one minor version apart and exchange all supported event schemas without a coordinated release.

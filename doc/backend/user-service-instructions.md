@@ -325,3 +325,23 @@ Add `displayName`, `accountType`, and these profile fields: `bannerUrl`, structu
    - Auth: Required.
 
 User search must accept `accountType`, `verified`, and `network` filters so fans can find KOLs and developers. The role update endpoint must not let a Moderator self-grant privileges or assign Moderator; reserve elevated-role administration for an Admin policy. Publish `UserUpdatedEvent` when public profile or verification state changes.
+
+## Service Build Blueprint
+
+Implement this service as the sole identity bounded context and follow `microservice-integration-instructions.md` for envelopes, errors, service authentication, outbox, resilience, and observability.
+
+### Components and Dependencies
+
+- `UserController` maps public/private DTOs; `AuthController` owns Privy exchange; domain services enforce capabilities and ownership.
+- `UserRepository` accesses only the Users database. `UserOutboxRepository` shares the same MongoDB transaction/session as profile and verification writes.
+- `PrivyClient` verifies provider tokens/codes with timeout and circuit breaker. Social/channel provider adapters never leak provider tokens into DTOs or events.
+- Publish `UserUpdated` after public profile/capability changes and `SocialChannelVerified` after successful provider verification. Social and Notification consume them; User does not synchronously update those services.
+- Expose service-only lookup/batch-validation endpoints through internal authentication, or provide equivalent public-safe lookups, so Social, Claim, and Payment can validate referenced users without database access.
+
+### Implementation Order and Definition of Done
+
+1. Define separate persistence, public profile, private profile, exchange, and capability DTOs plus validators.
+2. Implement Privy exchange/JWT issuance, `/me`, public lookup/search, update, wallet/social verification, and role/capability policies.
+3. Add unique indexes for user ID, normalized username, wallet, and provider identity; protect concurrent verification.
+4. Add transactional outbox publishers and idempotent provider callbacks.
+5. Test token exchange, ownership, public-field redaction, moderator limits, provider failure, duplicate identities, and event contracts. The service is complete only when no consumer needs direct Users database access.

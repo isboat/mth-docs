@@ -466,6 +466,78 @@ or agree new backend endpoints before presenting them as persisted features:
 These are contract gaps, not invitations to guess route names or payloads. Record
 any agreed backend additions here before wiring them into the SPA.
 
+## Frontend Delivery Blueprint
+
+The SPA integrates with independently deployable services through the API Gateway;
+it must not depend on service database schemas, Service Bus, or deployment order.
+The backend integration rules and workflow ownership are defined in
+`../backend/microservice-integration-instructions.md`.
+
+### Modules and data ownership
+
+Use feature modules (`auth`, `projects`, `people`, `social`, `claims`,
+`notifications`, `payments`, `moderation`) and one generated/typed client per API
+domain. Keep wire DTOs separate from view models so legacy array responses and new
+paginated `{ items, limit, offset, total }` responses can be normalized in one
+adapter. Never import a persistence document shape into UI components.
+
+Recommended client infrastructure:
+
+- `gatewayClient`: base URL, JSON/problem-details parsing, correlation ID, timeout,
+  cancellation, and safe retry policy;
+- `authSession`: Privy exchange, in-memory platform JWT, `/users/me` bootstrap, and
+  capability checks;
+- domain clients for users, tokens, social, claims, notifications, and payments;
+- query keys scoped by domain/resource/filter, with mutation-specific invalidation;
+- an RFC 7807 error mapper that preserves field errors and `traceId` for support;
+- a single feature-flag/config layer for migration aliases and API capabilities.
+
+The browser must not automatically retry a write unless it sends the same backend-
+supported idempotency key. Generate a key for checkout, claim submission, publish,
+follow, vote, and KOL-support actions and retain it only until the operation reaches
+a definitive response. Cancel stale search/list reads and never retry `401`, `403`,
+or validation failures.
+
+### Eventual-consistency UX
+
+Token follower, supporter, vote, reputation, feed, and notification projections are
+updated asynchronously. After an authoritative Social write, render the returned
+Social state and mark derived Token counters as updating; invalidate them rather
+than adding counts in two places. After publishing, approval, or payment, show a
+processing state until the relevant discovery, verification, notification, or
+entitlement read confirms convergence. Never turn a Helio browser callback, local
+timestamp, or optimistic counter into confirmed server state.
+
+### Implementation sequence
+
+1. Build gateway/error/auth infrastructure and capability-based route guards.
+2. Generate or hand-code domain clients from reviewed OpenAPI contracts and add
+   contract fixtures for success, problem details, legacy lists, and paginated lists.
+3. Deliver anonymous discovery, token detail, network, public profile, content, and
+   sentiment pages without requiring authentication.
+4. Add authenticated follows, votes, comments, notifications, claims, and private
+   dashboard using subject-derived `/me` routes.
+5. Add developer project draft/media/publish flows and KOL verification, support,
+   post, subscription, and earnings flows.
+6. Add moderator review/audit routes, then accessibility, responsive behavior,
+   observability, abuse/error states, and end-to-end tests.
+
+### Frontend definition of done
+
+- Every page documents its blocking and deferred API requests, empty/error/loading
+  states, capabilities, cache keys, and mutation invalidations.
+- Public routes work without JWT; protected routes handle `401` and `403`
+  differently and never rely only on client-side role guards.
+- Tests cover auth exchange/expiry, problem details, dependency `503`, rate limit,
+  stale/out-of-order responses, optimistic rollback, signed uploads, publish,
+  timestamped support, vote replacement, claim review, and webhook-delayed payment.
+- Accessibility covers keyboard operation, focus management, reduced motion,
+  semantic status announcements, alt text for project media, and non-color status.
+- Browser telemetry propagates correlation IDs and records route/API performance
+  without JWTs, wallet proofs, private content, signed URLs, or payment data.
+- End-to-end contract tests run against the Gateway with all services in containers;
+  no test or production code connects directly to a service database.
+
 ## Development Setup
 
 1. Create the app with TypeScript support using Vite:

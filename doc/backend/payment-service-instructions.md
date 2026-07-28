@@ -136,3 +136,23 @@ Add payment `purpose` (`TokenPurchase`, `CreatorSubscription`, `Tip`, or `Premiu
    - Auth: Required (KOL/Creator).
 
 Amounts and access products must be resolved and validated server-side rather than trusted from the client. Verify Helio signatures, make webhook processing idempotent, disclose price/fees/renewal terms before redirect, and publish payment events for notifications only after server confirmation.
+
+## Service Build Blueprint
+
+Implement Payment Service as the only authority for checkout, webhook-confirmed state, subscriptions, entitlements, and earnings. Follow `microservice-integration-instructions.md` and keep money entirely separate from organic ranking.
+
+### Components and Dependencies
+
+- Separate checkout offers/requests, webhook payloads, payments, subscriptions, entitlements, ledger entries, and public receipt DTOs.
+- Validate user/creator through User Service, token through Token Service, and premium post metadata through Social Service before checkout. Resolve price, currency, fees, and beneficiary from server-owned configuration.
+- Helio webhook signature verification occurs before parsing business fields. Store provider event ID and enforce a unique index for idempotency.
+- Payment/entitlement/ledger updates and `PaymentConfirmed` outbox entry commit atomically. Notification consumes the event; no organic Social/Token projection may consume it for scoring.
+- Provide a service-authenticated entitlement decision API for Social in addition to the documented user-facing entitlement list.
+
+### Implementation Order and Definition of Done
+
+1. Define state machines and immutable ledger/fee DTOs, indexes, offer validation, and authorization policies.
+2. Implement checkout, webhook confirmation, history/receipts, subscriptions, entitlements, earnings, and cancellation.
+3. Add outbox, reconciliation job, provider retry handling, payout reporting, correlation, and audit logs.
+4. Test forged/replayed webhooks, duplicate checkout keys, amount tampering, partial failure, currency/fee rounding, cancellation expiry, entitlement authorization, provider outage, and reconciliation.
+5. The service is complete only when client callbacks cannot grant access, ledger totals reconcile, and no payment changes rank/reputation/sentiment.

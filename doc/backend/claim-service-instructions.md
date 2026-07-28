@@ -164,3 +164,23 @@ Claims establish transparent project ownership and social identity; they are not
    - Auth: Required.
 
 Validate token existence and claimant identity server-side. Publishing an approval updates the token/user verification projection and notifies the claimant. Never reveal reviewer-only notes or private evidence on public token/profile pages.
+
+## Service Build Blueprint
+
+Implement Claim Service as the private evidence and moderation bounded context, using the cross-service contract in `microservice-integration-instructions.md`.
+
+### Components and Dependencies
+
+- Use separate submission, review, appeal, moderator-detail, and public-status DTOs. Evidence and reviewer notes must never appear in public DTOs/events.
+- Validate claimant through User Service and project through Token Service using service-authenticated REST clients before accepting a claim.
+- `AttachmentService` issues restricted signed uploads and records only approved object references. Malware/type/size scanning must complete before review.
+- Review and appeal transitions are an explicit state machine with optimistic concurrency. Approval and `ClaimApproved` outbox write commit together.
+- User, Token, and Notification consume approval events. Claim does not update their databases and does not synchronously send notifications.
+
+### Implementation Order and Definition of Done
+
+1. Define state transitions, DTO redaction, validators, indexes, retention policy, and evidence encryption/access controls.
+2. Implement signed upload, submission, owner history, public status, moderator queue/history, review, and one-appeal enforcement.
+3. Add service clients, transactional outbox, immutable audit records, and correlation logging.
+4. Test unauthorized evidence access, invalid transitions, duplicate reviews/appeals, dependency outage, attachment rejection, concurrency, event idempotency, and public redaction.
+5. The service is complete only when approval projections are event-driven and private proof never crosses a domain boundary.

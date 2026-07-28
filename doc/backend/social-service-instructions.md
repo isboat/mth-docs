@@ -316,3 +316,23 @@ The existing `/follow` and `/unfollow` user-only endpoints remain compatibility 
 ### Trust and Safety
 
 Rate-limit writes, prevent self-follow farming, flag coordinated voting, sanitize post/comment content, and give moderators an audit trail. Verified badges and support timestamps must be server-derived. Clearly label subscriber content and sponsorships; purchasing access must never boost organic sentiment or reputation.
+
+## Service Build Blueprint
+
+Implement Social Service as the authoritative community-interaction bounded context. Follow `microservice-integration-instructions.md`; do not duplicate canonical user, project, or entitlement state.
+
+### Components and Dependencies
+
+- Split follow, engagement, support, vote, post, feed, and reputation logic into domain services with their own repositories and indexes.
+- Use User and Token REST clients to validate targets and KOL/developer capabilities on writes. Use Payment's entitlement decision endpoint for subscriber content; cache positive decisions only for a short bounded duration.
+- Store minimal User/Token public projections from events for feed rendering. Treat them as display caches, not authorization sources.
+- Emit `FollowChanged`, `KolSupportChanged`, `TokenVoteChanged`, and `PostPublished` through the outbox. Notification and Token consume these; Social never writes their databases.
+- Make follow/support/vote writes idempotent by current subject and target. Preserve support/vote history needed for audit and abuse analysis.
+
+### Implementation Order and Definition of Done
+
+1. Implement compound unique indexes and DTO validators for follows, likes, votes, support, comments, and posts.
+2. Add authenticated writes, public reads, capability/ownership policies, content-access decisions, pagination, and moderation states.
+3. Add feeds/reputation projections, transactional outbox, consumer deduplication, and replay tools.
+4. Test duplicate actions, vote replacement/removal, immutable support timestamps, withdrawn support, missing targets, entitlement denial, self-farming controls, rate limits, sanitization, event ordering, and dependency outages.
+5. The service is complete when Token aggregates and Notification side effects are event-driven and no other service writes Social collections.
